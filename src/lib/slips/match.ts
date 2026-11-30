@@ -27,6 +27,7 @@ export function toServiceMatch(m: ServiceMatch, today: string, boost = false): M
     status,
     score: status === "upcoming" || m.homeGoals == null || m.awayGoals == null ? undefined : [m.homeGoals, m.awayGoals],
     kickoff: at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
+    kickoffAt: m.kickoffUtc,
     day: offset === 0 ? undefined : dayLabel(offset, today),
     caption: "",
     competition: "",

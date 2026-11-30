@@ -105,16 +105,41 @@ export function useClearSlip() {
 export const useCrowd = (matchId: string) => useQuery({ queryKey: ["crowd", matchId], queryFn: () => getJson(`predictions/matches/${matchId}/crowd`, Crowd) });
 
 const PICK = { home: "Home", draw: "Draw", away: "Away" } as const;
+type CrowdPick = keyof typeof PICK;
+
+/** The poll with your vote added: shares back to counts, +1 on your pick, shares again. Only until the server answers. */
+export function withVote(c: Crowd, pick: CrowdPick): Crowd {
+  const count = (k: CrowdPick) => Math.round((c[k] * c.votes) / 100) + (k === pick ? 1 : 0);
+  const votes = c.votes + 1;
+  return { ...c, votes, home: Math.round((count("home") * 100) / votes), draw: Math.round((count("draw") * 100) / votes), away: Math.round((count("away") * 100) / votes), myPick: PICK[pick] };
+}
+
+/**
+ * Votes in the crowd poll. The vote lands in the query cache at once (so it survives a refetch or
+ * the Predict tab remounting), and rolls back if the server refuses it. Resolves true when it stuck.
+ */
 export function useVote(matchId: string) {
   const qc = useQueryClient();
-  return (pick: keyof typeof PICK) =>
-    fetch(`/api/predictions/matches/${matchId}/crowd`, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ pick: PICK[pick] }),
-    })
-      .then(() => qc.invalidateQueries({ queryKey: ["crowd", matchId] }))
-      .catch(() => {});
+  const key = ["crowd", matchId];
+  return async (pick: CrowdPick) => {
+    await qc.cancelQueries({ queryKey: key });
+    const before = qc.getQueryData<Crowd>(key);
+    if (before) qc.setQueryData<Crowd>(key, withVote(before, pick));
+    try {
+      const res = await fetch(`/api/predictions/matches/${matchId}/crowd`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ pick: PICK[pick] }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return true;
+    } catch {
+      qc.setQueryData(key, before);
+      return false;
+    } finally {
+      void qc.invalidateQueries({ queryKey: key });
+    }
+  };
 }
 
 const TEAM = z.object({ id: n, name: z.string() });

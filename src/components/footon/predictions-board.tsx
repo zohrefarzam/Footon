@@ -17,7 +17,8 @@ import { predictionSummary, type Prediction } from "@/lib/predictions";
 import { cn } from "@/lib/utils";
 import { formatNumber, formatSigned, matchup } from "@/lib/format";
 
-export type CouponEntry = { match: Match; slip: Prediction[]; settled: boolean };
+/** `started`: kicked off but not settled, so the picks are locked and waiting (no Edit). */
+export type CouponEntry = { match: Match; slip: Prediction[]; settled: boolean; started?: boolean };
 
 function Coins({ value, className, coin = "size-3.5 text-[7px]" }: { value: number; className?: string; coin?: string }) {
   return (
@@ -33,16 +34,18 @@ function Coins({ value, className, coin = "size-3.5 text-[7px]" }: { value: numb
  * One match on the coupon: a header row (crests, match, when, Edit / open), then its picks as flat
  * rows aligned under the team name. No box per pick: the hairlines carry the grouping.
  */
-function Slip({ m, slip, settled = false }: { m: Match; slip: Prediction[]; settled?: boolean }) {
+function Slip({ m, slip, settled = false, started: kicked = false }: { m: Match; slip: Prediction[]; settled?: boolean; started?: boolean }) {
   const boosted = !!m.boost;
   const when = `${m.day ?? "امروز"} ${m.kickoff ?? ""}`.trim();
   const title = matchup(m.home.name, m.away.name);
+  // kicked off but not settled yet: the picks are locked and waiting, so no Edit
+  const started = !settled && (kicked || m.status !== "upcoming");
 
   return (
     <li className="[&+&]:border-t [&+&]:border-line">
       <Link
         href={`/match/${m.id}`}
-        aria-label={`${title}، ${settled ? "بازی تمام شد، دیدن نتیجه" : `تا ${when} می‌تونی عوضشون کنی، ویرایش`}${boosted && !settled ? "، بردهاش ۲ برابره" : ""}`}
+        aria-label={`${title}، ${settled ? "بازی تمام شد، دیدن نتیجه" : started ? "بازی شروع شده، منتظر نتیجه" : `تا ${when} می‌تونی عوضشون کنی، ویرایش`}${boosted && !settled ? "، بردهاش ۲ برابره" : ""}`}
         className="group flex items-center gap-3 px-4 pt-3.5 pb-2 outline-none transition-colors hover:bg-surface-hover focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/60"
       >
         <span className="flex shrink-0" aria-hidden="true">
@@ -67,6 +70,8 @@ function Slip({ m, slip, settled = false }: { m: Match; slip: Prediction[]; sett
                   <span>{formatNumber(m.score[1])}</span>
                 </span>
               </>
+            ) : started ? (
+              "بازی شروع شده • منتظر نتیجه"
             ) : (
               <>
                 تا <span className="font-display text-[13px] font-bold text-foreground">{when}</span> وقت داری
@@ -74,7 +79,7 @@ function Slip({ m, slip, settled = false }: { m: Match; slip: Prediction[]; sett
             )}
           </span>
         </span>
-        {settled ? (
+        {settled || started ? (
           <ChevronRight className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden="true" />
         ) : (
           <span aria-hidden="true" className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-surface-3 px-3 text-xs font-semibold transition-colors group-hover:bg-surface-4 max-[359px]:px-2.5">
@@ -193,7 +198,7 @@ export function PredictionsBoard({ entries, summary }: { entries: CouponEntry[];
               <Card className="overflow-hidden">
                 <ul>
                   {open.map((e) => (
-                    <Slip key={e.match.id} m={e.match} slip={e.slip} />
+                    <Slip key={e.match.id} m={e.match} slip={e.slip} started={e.started} />
                   ))}
                 </ul>
               </Card>

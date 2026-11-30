@@ -1,7 +1,7 @@
 "use client";
 
 import { PageLoader } from "./page-loader";
-import { useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 
 import { AppShell } from "@/components/footon/app-shell";
 import { BackButton } from "@/components/footon/back-button";
@@ -28,7 +28,26 @@ import type { Match } from "@/lib/mock-data";
 
 const noop = () => () => {};
 
-/** Your slip and the crowd poll for one match. The slip loads first, so the builder starts from what you saved. */
+/** True from kickoff on, by the clock: the backend's status can trail kickoff by a few minutes. */
+function useKickedOff(kickoffAt?: string) {
+  const at = kickoffAt ? Date.parse(kickoffAt) : Number.NaN;
+  const subscribe = useCallback(
+    (cb: () => void) => {
+      const left = at - Date.now();
+      if (!(left > 0)) return () => {};
+      const t = setTimeout(cb, Math.min(left + 500, 2 ** 31 - 1));
+      return () => clearTimeout(t);
+    },
+    [at],
+  );
+  return useSyncExternalStore(subscribe, () => Date.now() >= at, () => false);
+}
+
+/**
+ * Your slip and the crowd poll for one match. The slip loads first, so the builder starts from what you saved.
+ * Before kickoff: the builder and the poll. From kickoff: the live questions (each open until its own
+ * minute) come first, the pre-match slip reads back locked, and the poll only shows how the crowd called it.
+ */
 export function RealPredict({ m }: { m: Match }) {
   const slip = useSlip(m.id);
   const crowd = useCrowd(m.id);
@@ -36,16 +55,26 @@ export function RealPredict({ m }: { m: Match }) {
   const vote = useVote(m.id);
   const big = useIsBig(m.id).data;
   const balance = useProgress().data?.coins.free ?? 0;
+  const kickedOff = useKickedOff(m.kickoffAt);
   // you made a challenge on this match: your calls go there, not in a separate slip
   const mine = useChallenges(m.today ?? null).all.find((c) => c.matchId === m.id && c.mine && c.status === "joined");
 
-  if (slip.isPending && m.status !== "live") return <PageLoader />;
-  const open = m.status === "upcoming" && (slip.data?.editable ?? true);
+  const before = m.status === "upcoming" && !kickedOff;
+  const inPlay = m.status === "live" || (m.status === "upcoming" && kickedOff);
+  if (slip.isPending && before) return <PageLoader />;
+  const open = before && (slip.data?.editable ?? true);
   const myPick = crowd.data?.myPick ? (crowd.data.myPick.toLowerCase() as "home" | "draw" | "away") : null;
   return (
     <>
-      {m.status === "live" && m.kickoffAt && <RealLiveQuestion matchId={m.id} kickoffAt={m.kickoffAt} />}
-      {mine && m.status === "upcoming" && (
+      {inPlay && m.kickoffAt && (
+        <section aria-labelledby={`live-q-${m.id}`} className="flex flex-col gap-2.5">
+          <h2 id={`live-q-${m.id}`} className="text-[13px] font-medium text-muted-foreground">
+            سؤال‌های زنده • هر کدوم تا وقت خودش بازه
+          </h2>
+          <RealLiveQuestion matchId={m.id} kickoffAt={m.kickoffAt} />
+        </section>
+      )}
+      {mine && before && (
         <p className="rounded-xl border border-dashed border-line-strong px-4 py-4 text-sm text-muted-foreground">
           روی این بازی چالش «{mine.name}» رو ساختی، پس پیش‌بینی جدا نمیشه.{" "}
           <Link href={`/challenges/${mine.id}`} className="font-semibold text-foreground underline underline-offset-4">
@@ -53,17 +82,21 @@ export function RealPredict({ m }: { m: Match }) {
           </Link>
         </p>
       )}
-      {!(mine && m.status === "upcoming") && (open || slip.data?.picks.length) && (
+      {!(mine && before) && (open || (slip.data?.picks.length ?? 0) > 0) && (
         <PredictionBuilder
-          match={{ id: m.id, status: open ? "upcoming" : m.status === "live" ? "live" : "finished", kickoff: m.kickoff, kickoffAt: m.kickoffAt, home: m.home.name, away: m.away.name }}
+          key={open ? "open" : "locked"}
+          match={{ id: m.id, status: open ? "upcoming" : inPlay ? "live" : "finished", kickoff: m.kickoff, kickoffAt: m.kickoffAt, home: m.home.name, away: m.away.name }}
           teams={{ home: m.home, away: m.away }}
           initial={slip.data?.picks}
           balance={balance}
           onLock={save}
         />
       )}
-      {big && m.status === "upcoming" && !mine && <ChallengeCta matchId={m.id} />}
-      {crowd.data && <CrowdPoll key={myPick ?? "none"} home={m.home} away={m.away} crowd={crowd.data} myPick={myPick} onVote={vote} />}
+      {big && before && !mine && <ChallengeCta matchId={m.id} />}
+      {/* voting closes at kickoff; after that the poll only shows how the crowd called it, if anyone did */}
+      {crowd.data && (before || crowd.data.votes > 0) && (
+        <CrowdPoll home={m.home} away={m.away} crowd={crowd.data} myPick={myPick} onVote={vote} closed={!before} />
+      )}
     </>
   );
 }

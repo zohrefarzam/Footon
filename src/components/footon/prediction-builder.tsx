@@ -144,7 +144,7 @@ export function PredictionBuilder({ match: m, teams, initial = [], rules, balanc
     <section aria-labelledby={`pred-${m.id}`} className="flex flex-col gap-2.5">
       <div className="flex items-baseline justify-between gap-3">
         <h2 id={`pred-${m.id}`} className="text-[13px] font-medium text-muted-foreground">
-          پیش‌بینی‌های تو
+          {open ? "پیش‌بینی‌های تو" : "پیش‌بینی‌های قبل از بازی"}
         </h2>
         <span className="flex items-center gap-2 text-xs text-muted-foreground">
           {m.boost && <BoostBadge />}
@@ -152,7 +152,7 @@ export function PredictionBuilder({ match: m, teams, initial = [], rules, balanc
           {!open ? (
             <span className="flex h-6 items-center gap-1 rounded-full bg-surface-3 px-2.5 font-semibold text-foreground">
               <Lock className="size-3" strokeWidth={2.6} aria-hidden="true" />
-              با شروع بازی قفل شد
+              قفل شد
             </span>
           ) : locked ? (
             <span className="flex h-6 items-center gap-1 rounded-full border border-primary-line bg-primary-soft px-2.5 font-semibold text-primary">

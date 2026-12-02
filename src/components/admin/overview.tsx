@@ -1,222 +1,379 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { motion, useReducedMotion } from "motion/react";
-import { ChevronRight } from "lucide-react";
+import { Check, ChevronRight, FlaskConical, KeyRound, Shield, TriangleAlert, X } from "lucide-react";
 
-import { BoostBadge } from "@/components/footon/boost-badge";
-import { Coin } from "@/components/footon/coin";
 import { PitchMarkings } from "@/components/footon/pitch-markings";
-import { PromoBanner } from "@/components/footon/promo-banner";
-import { TeamCrest } from "@/components/footon/team-crest";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { AuditAction, AuditOutcome } from "@/lib/admin/api";
+import { useAdmins, useAuditWindow, useMissingPersianCount } from "@/lib/admin/queries";
+import { actionsPerDay, outcomeSplit, topBy, type DayCount } from "@/lib/admin/stats";
 import { useAdmin } from "@/lib/admin/store";
 import { formatCoins } from "@/lib/economy";
-import { formatMinute, formatNumber } from "@/lib/format";
-import { matches } from "@/lib/mock-data";
-import { PREDICTION_LABELS } from "@/lib/predictions";
-import { ADMIN_SECTIONS } from "./sections";
-import { LogoutButton } from "./shell";
+import { formatNumber, formatPercent } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { ChartCard, Donut } from "./charts";
+import { LoadError } from "./remote";
 
-/** What each section holds right now, in a line or a small picture. Real values only: no figure the data doesn't have. */
-function usePreviews(): Record<string, React.ReactNode> {
-  const s = useAdmin();
-  const shopOn = s.shop.filter((i) => i.enabled);
-  const prices = shopOn.map((i) => i.price).filter((p) => p > 0);
-  const popular = s.teams.filter((t) => t.popular);
-  const newest = s.users.toSorted((a, b) => b.joined.localeCompare(a.joined))[0];
-  const num = (n: number) => <span className="font-display text-[15px] font-bold text-foreground">{formatNumber(n)}</span>;
-  return {
-    "/admin/banners": (
-      <span className="flex items-center gap-3">
-        <span className="flex gap-1" aria-hidden="true">
-          {s.banners.map((b) => (
-            <span key={b.id} className="flex h-6 w-9 overflow-hidden rounded-[5px] border border-line-strong">
-              <span className="flex-[3]" style={{ background: b.colors[0] }} />
-              <span className="flex-[2]" style={{ background: b.colors[2] }} />
-            </span>
-          ))}
-        </span>
-        <span>{num(s.banners.length)} بنر روی خانه</span>
-      </span>
-    ),
-    "/admin/predictions": (
-      <span>
-        {num(s.markets.filter((m) => m.enabled).length)} از {num(s.markets.length)} نوع روشن • {num(s.boosted.length)} بازی ۲ برابر
-      </span>
-    ),
-    "/admin/shop": (
-      <span className="flex items-center gap-1">
-        {num(shopOn.length)} کالا
-        {prices.length > 0 && (
-          <>
-            {" • "}
-            <span className="font-display font-bold text-live">
-              {formatCoins(Math.min(...prices))} تا {formatCoins(Math.max(...prices))}
-            </span>
-            <Coin className="size-3.5 text-[7px]" />
-          </>
-        )}
-      </span>
-    ),
-    "/admin/missions": (
-      <span>
-        {num(s.quests.filter((q) => q.enabled).length)} مأموریت فعال • {num(s.quests.filter((q) => q.enabled && q.kind === "daily").length)} روزانه
-      </span>
-    ),
-    "/admin/treasury": (
-      <span className="flex items-center gap-1.5">
-        ورودی لیگ‌ها
-        {s.treasury.entryTiers.map((t, i) => (
-          <span key={i} className="rounded-full bg-surface-3 px-2 py-0.5 font-display text-[13px] font-bold text-live">
-            {formatCoins(t)}
-          </span>
-        ))}
-      </span>
-    ),
-    "/admin/users": (
-      <span>
-        {num(s.users.length)} کاربر{newest && <> • تازه‌ترین: {newest.name}</>}
-      </span>
-    ),
-    "/admin/teams": popular.length ? (
-      <span className="flex items-center gap-2">
-        <span className="flex" aria-hidden="true">
-          {popular.slice(0, 6).map((t) => (
-            <TeamCrest key={t.code} code={t.code} colors={t.colors} logo={t.logo} size="xs" className="-ms-1.5 first:ms-0" />
-          ))}
-        </span>
-        {num(popular.length)} تیم محبوب
-      </span>
-    ) : (
-      <span>هنوز هیچ تیمی محبوب علامت نخورده</span>
-    ),
-  };
+const DAYS = 14;
+const dayShort = new Intl.DateTimeFormat("fa-IR", { day: "numeric", month: "short" });
+const dayLong = new Intl.DateTimeFormat("fa-IR", { weekday: "long", day: "numeric", month: "long" });
+
+const OUTCOME: Record<AuditOutcome, { label: string; fill: string }> = {
+  Succeeded: { label: "موفق", fill: "bg-primary" },
+  Rejected: { label: "رد شد", fill: "bg-dim-strong" },
+  Failed: { label: "خطا", fill: "bg-loss" },
+};
+const ORDER: AuditOutcome[] = ["Succeeded", "Rejected", "Failed"];
+
+/** The outcome's shape, so the legend never leans on hue alone: check, ring, cross. */
+function OutcomeGlyph({ outcome }: { outcome: AuditOutcome }) {
+  if (outcome === "Succeeded") return <Check className="size-3 text-primary" strokeWidth={3} aria-hidden="true" />;
+  if (outcome === "Failed") return <X className="size-3 text-loss" strokeWidth={3} aria-hidden="true" />;
+  return <span className="size-2.5 rounded-full border-[1.5px] border-dim-strong" aria-hidden="true" />;
 }
 
-/** The hero: the app as players see it now. The real banner carousel, the 2x matches, and which predictions stay open after kickoff. */
-function LiveNow() {
-  const banners = useAdmin((s) => s.banners);
-  const boosted = useAdmin((s) => s.boosted);
-  const markets = useAdmin((s) => s.markets);
-  const big = matches.filter((m) => boosted.includes(m.id) && m.status === "upcoming");
-  const late = markets.filter((m) => m.enabled && m.locksAtMinute > 0);
+/**
+ * The admin's home: what happened in the panel lately, from the backend's audit log, as the one hero chart;
+ * a line of what needs you; parts-of-a-whole donuts (outcomes, admin accounts, demo missions); the busiest admins
+ * and commands; then the demo sections' numbers, marked as demo.
+ * Navigation lives in the shell: the sidebar on desktop, the top bar menu on phones.
+ */
+export function AdminOverview() {
+  const audit = useAuditWindow(DAYS);
+  const actions = audit.data?.actions ?? [];
 
   return (
-    <section aria-labelledby="now" className="floodlight relative isolate overflow-hidden rounded-[22px] border border-line-strong p-4 lg:p-7">
-      <PitchMarkings variant="centre" corners className="-z-10" />
-      <h2 id="now" className="text-[22px] font-bold lg:text-[32px]">
-        امروز توی اپ
-      </h2>
-      <p className="mt-1 text-[13px] text-muted-foreground">همون چیزی که بازیکن‌ها الان می‌بینن.</p>
-
-      <div className="mt-5 flex flex-col gap-6 lg:grid lg:grid-cols-[390px_minmax(0,1fr)] lg:gap-10">
-        {/* the first banner whole, not the Home carousel: its edge-to-edge peek spills out of this column */}
-        <div className="flex min-w-0 flex-col gap-2">
-          {banners.length ? (
-            <>
-              <div inert>
-                <PromoBanner promo={banners[0]} slot={1} />
-              </div>
-              <Link href="/admin/banners" className="group flex items-center gap-1 self-start rounded-sm text-[13px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/60">
-                {banners.length > 1 ? `اولین بنر خانه • ${formatNumber(banners.length - 1)} تای دیگه بعدش میان` : "تنها بنر خانه"}
-                <ChevronRight className="size-3.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" aria-hidden="true" />
-              </Link>
-            </>
-          ) : (
-            <p className="rounded-xl border border-dashed border-line-strong px-4 py-10 text-center text-sm text-muted-foreground">خانه الان بنری نداره.</p>
-          )}
+    <>
+      <header className="flex items-center justify-between gap-3 lg:border-b lg:border-line lg:pb-5">
+        <div>
+          <h1 className="text-[22px] font-bold lg:text-[28px]">نمای کلی</h1>
+          <p className="text-[13px] text-muted-foreground lg:text-sm">کارهای پنل در {formatNumber(DAYS)} روز گذشته و چیزهایی که منتظر تو هستن.</p>
         </div>
+      </header>
 
-        <div className="flex min-w-0 flex-col gap-5">
-          <div>
-            <h3 className="flex items-center gap-2 text-[13px] font-medium text-muted-foreground">
-              بازی‌های ۲ برابر <BoostBadge />
-            </h3>
-            {big.length ? (
-              <ul className="mt-2 divide-y divide-line rounded-xl border border-line bg-surface/80">
-                {big.map((m) => (
-                  <li key={m.id} className="flex items-center gap-3 px-4 py-3">
-                    <TeamCrest code={m.home.code} colors={m.home.colors} logo={m.home.logo} size="xs" />
-                    <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">
-                      {m.home.name} <span className="text-subtle">و</span> {m.away.name}
-                    </span>
-                    <TeamCrest code={m.away.code} colors={m.away.colors} logo={m.away.logo} size="xs" />
-                    <span className="w-20 text-end text-xs text-muted-foreground">
-                      {m.day ?? "امروز"} <span className="font-display text-sm font-bold text-foreground">{m.kickoff}</span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-2 text-sm text-muted-foreground">هیچ بازی‌ای ۲ برابر نیست.</p>
-            )}
-          </div>
-          <div>
-            <h3 className="text-[13px] font-medium text-muted-foreground">بعد از شروع بازی هم بازن</h3>
-            <p className="mt-2 flex flex-wrap gap-2 text-sm">
-              {late.length
-                ? late.map((m) => (
-                    <span key={m.type} className="rounded-full border border-line-strong bg-surface px-3 py-1">
-                      {PREDICTION_LABELS[m.type]} تا <span className="font-display font-bold">{formatMinute(m.locksAtMinute)}</span>
-                    </span>
-                  ))
-                : <span className="text-muted-foreground">هیچ‌کدوم: همه با شروع بازی قفل میشن.</span>}
-            </p>
-          </div>
-        </div>
+      <ActivityHero actions={actions} state={audit} />
+      <AttentionLine actions={actions} ready={audit.isSuccess} />
+
+      <div className="grid gap-3 lg:grid-cols-3 lg:gap-4">
+        <OutcomeDonut actions={actions} ready={audit.isSuccess} />
+        <AdminsDonut />
+        <MissionsDonut />
       </div>
+
+      <div className="grid gap-3 lg:grid-cols-2 lg:gap-4">
+        <TopList title="پرکارترین ادمین‌ها" rows={topBy(actions, (a) => a.adminUsername)} ready={audit.isSuccess} />
+        <TopList title="کارهای پرتکرار" rows={topBy(actions, (a) => a.command)} ready={audit.isSuccess} />
+      </div>
+
+      <DemoNumbers />
+    </>
+  );
+}
+
+// ---- the hero: actions per day
+
+function ActivityHero({ actions, state }: { actions: AuditAction[]; state: ReturnType<typeof useAuditWindow> }) {
+  const days = actionsPerDay(actions, DAYS);
+
+  return (
+    <section aria-labelledby="activity" className="floodlight relative isolate overflow-hidden rounded-[22px] border border-line-strong p-4 lg:p-7">
+      <PitchMarkings variant="centre" className="-z-10 opacity-60" />
+      <h2 id="activity" className="text-[15px] font-semibold text-muted-foreground">
+        کار ادمین‌ها • {formatNumber(DAYS)} روز گذشته
+      </h2>
+
+      {state.isPending ? (
+        <div className="mt-4 flex flex-col gap-5" aria-busy="true" aria-label="دارم می‌گیرم">
+          <Skeleton className="h-14 w-40" />
+          <Skeleton className="h-40 w-full" />
+        </div>
+      ) : state.isError ? (
+        <div className="mt-4">
+          <LoadError error={state.error} onRetry={() => state.refetch()} />
+        </div>
+      ) : (
+        <div className="mt-3 flex flex-col gap-6 lg:grid lg:grid-cols-[260px_minmax(0,1fr)] lg:items-end lg:gap-10">
+          <div className="flex flex-col gap-4">
+            <p>
+              <span className="block font-display text-[56px] leading-none font-bold">{formatNumber(actions.length)}</span>
+              <span className="mt-1 block text-[13px] text-muted-foreground">کار ثبت شده</span>
+            </p>
+            {state.data.truncated && <p className="text-xs text-muted-foreground">لاگ خیلی شلوغ بود؛ فقط {formatNumber(actions.length)} کار آخر شمرده شد.</p>}
+          </div>
+          {actions.length ? <DayColumns days={days} /> : <p className="py-10 text-center text-sm text-muted-foreground lg:py-16">تو این {formatNumber(DAYS)} روز کاری ثبت نشده.</p>}
+        </div>
+      )}
     </section>
   );
 }
 
-export function AdminOverview() {
-  const previews = usePreviews();
-  const reduce = useReducedMotion();
-  const tiles = ADMIN_SECTIONS.filter((s) => s.href !== "/admin");
+/**
+ * One column per day, today last (on the left, in RTL). Neutral columns, today bright: the chart asks
+ * "how busy", not "how good". Each column is focusable and names its day on hover or focus;
+ * a hidden table carries the same numbers for screen readers.
+ */
+function DayColumns({ days }: { days: DayCount[] }) {
+  const max = Math.max(...days.map((d) => d.count), 1);
+  const [active, setActive] = useState<number | null>(null);
+  const shown = active ?? days.length - 1;
+  const d = days[shown];
 
   return (
-    <>
-      {/* desktop: the sidebar already names the page, so the hero leads */}
-      <header className="flex items-center justify-between gap-3 lg:contents">
-        <h1 className="text-[22px] font-bold lg:sr-only">پنل مدیریت</h1>
-        <LogoutButton className="-me-3 lg:hidden" />
-      </header>
-      <LiveNow />
-      {/* one entrance for the whole board, then it stays still */}
-      <motion.ul
-        aria-label="بخش‌ها"
-        className="grid gap-3 lg:grid-cols-3 lg:gap-4 lg:[&>li:last-child:nth-child(3n+1)]:col-span-3"
-        initial={reduce ? false : "hidden"}
-        animate="shown"
-        variants={{ shown: { transition: { staggerChildren: 0.05, delayChildren: 0.1 } } }}
-      >
-        {tiles.map(({ href, icon: Icon, title, note }) => (
-          <motion.li
-            key={href}
-            variants={{ hidden: { opacity: 0, y: 12 }, shown: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 380, damping: 30 } } }}
-          >
-            <Link
-              href={href}
-              className="group flex h-full flex-col gap-3 rounded-xl border border-line bg-surface p-4 outline-none transition-[border-color,transform] duration-200 ease-spring hover:border-line-strong active:scale-[0.98] focus-visible:ring-[3px] focus-visible:ring-ring/60 lg:p-5"
-            >
-              <span className="flex items-center gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-surface-3 text-muted-foreground transition-colors group-hover:text-foreground" aria-hidden="true">
-                  <Icon className="size-5" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-semibold">{title}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{note}</span>
-                </span>
-                <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform rtl:rotate-180 rtl:group-hover:-translate-x-0.5" aria-hidden="true" />
+    <figure className="flex min-w-0 flex-col gap-2">
+      <figcaption className="flex items-baseline justify-between gap-3 text-xs text-muted-foreground" aria-live="polite">
+        <span>{shown === days.length - 1 ? "امروز" : dayLong.format(d.date)}</span>
+        <span>
+          <span className="font-display text-[15px] font-bold text-foreground">{formatNumber(d.count)}</span> کار
+          {d.byOutcome.Failed > 0 && <span className="text-loss"> • {formatNumber(d.byOutcome.Failed)} خطا</span>}
+        </span>
+      </figcaption>
+      <div className="relative mt-2 h-36 border-b border-line-strong lg:h-44">
+        {/* one recessive gridline at the busiest day, labelled */}
+        <span aria-hidden="true" className="absolute inset-x-0 top-0 border-t border-line" />
+        <span aria-hidden="true" className="absolute -top-4 end-0 font-display text-[11px] text-muted-foreground">
+          {formatNumber(max)}
+        </span>
+        <div className="absolute inset-0 flex items-end gap-0.5" onMouseLeave={() => setActive(null)}>
+          {days.map((day, i) => {
+            const today = i === days.length - 1;
+            return (
+              <button
+                key={day.day}
+                type="button"
+                aria-label={`${dayLong.format(day.date)}: ${formatNumber(day.count)} کار`}
+                onMouseEnter={() => setActive(i)}
+                onFocus={() => setActive(i)}
+                onBlur={() => setActive(null)}
+                className="group flex h-full flex-1 items-end justify-center rounded-t-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
+              >
+                <span
+                  className={cn(
+                    "w-full max-w-4 rounded-t-[4px] transition-colors",
+                    today ? "bg-foreground" : active === i ? "bg-muted-foreground" : "bg-muted-foreground/45",
+                  )}
+                  style={{ height: day.count ? `${Math.max((day.count / max) * 100, 3)}%` : "2px" }}
+                />
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="flex justify-between text-[11px] text-muted-foreground" aria-hidden="true">
+        <span>{dayShort.format(days[0].date)}</span>
+        <span>{dayShort.format(days[Math.floor(days.length / 2)].date)}</span>
+        <span>امروز</span>
+      </div>
+      <table className="sr-only">
+        <caption>کارهای هر روز</caption>
+        <thead>
+          <tr>
+            <th>روز</th>
+            <th>همه</th>
+            <th>موفق</th>
+            <th>رد شد</th>
+            <th>خطا</th>
+          </tr>
+        </thead>
+        <tbody>
+          {days.map((day) => (
+            <tr key={day.day}>
+              <td>{dayLong.format(day.date)}</td>
+              <td>{formatNumber(day.count)}</td>
+              <td>{formatNumber(day.byOutcome.Succeeded)}</td>
+              <td>{formatNumber(day.byOutcome.Rejected)}</td>
+              <td>{formatNumber(day.byOutcome.Failed)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </figure>
+  );
+}
+
+// ---- what needs you, as one line of links (not cards: the charts carry the page)
+
+function AttentionLine({ actions, ready }: { actions: AuditAction[]; ready: boolean }) {
+  const admins = useAdmins();
+  const missing = useMissingPersianCount();
+  const temp = admins.data?.filter((a) => a.isActive && a.mustChangePassword).length ?? 0;
+  const failed = actions.filter((a) => a.outcome === "Failed").length;
+  const m = missing.data;
+  const items = [
+    temp > 0 && { href: "/admin/admins", icon: <KeyRound className="size-3.5" />, text: `${formatNumber(temp)} ادمین هنوز رمز موقت دارن` },
+    m && m.count > 0 && { href: "/admin/teams", icon: <Shield className="size-3.5" />, text: `${formatNumber(m.count)}${m.more ? "+" : ""} تیم اسم فارسی ندارن` },
+    ready && failed > 0 && { href: "/admin/audit", icon: <TriangleAlert className="size-3.5 text-loss" />, text: `${formatNumber(failed)} کار به خطا خورد` },
+  ].filter(Boolean) as { href: string; icon: React.ReactNode; text: string }[];
+  if (!ready || admins.isPending || missing.isPending) return null;
+
+  return (
+    <p className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-muted-foreground">
+      {items.length === 0 ? (
+        <span className="flex items-center gap-1.5">
+          <Check className="size-3.5 text-primary" strokeWidth={3} aria-hidden="true" />
+          چیزی منتظر تو نیست.
+        </span>
+      ) : (
+        items.map((it) => (
+          <Link key={it.href} href={it.href} className="group flex items-center gap-1.5 rounded-sm outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/60">
+            <span aria-hidden="true">{it.icon}</span>
+            {it.text}
+            <ChevronRight className="size-3.5 transition-transform rtl:rotate-180 rtl:group-hover:-translate-x-0.5" aria-hidden="true" />
+          </Link>
+        ))
+      )}
+    </p>
+  );
+}
+
+// ---- parts of a whole
+
+function DonutSkeleton() {
+  return (
+    <div className="flex items-center gap-5" aria-busy="true" aria-label="دارم می‌گیرم">
+      <Skeleton className="size-32 rounded-full" />
+      <div className="flex flex-1 flex-col gap-2">
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-4/5" />
+        <Skeleton className="h-4 w-3/5" />
+      </div>
+    </div>
+  );
+}
+
+function OutcomeDonut({ actions, ready }: { actions: AuditAction[]; ready: boolean }) {
+  const split = outcomeSplit(actions);
+  const color: Record<AuditOutcome, string> = { Succeeded: "var(--primary)", Rejected: "var(--dim-strong)", Failed: "var(--loss)" };
+  return (
+    <ChartCard title={`نتیجهٔ کارها • ${formatNumber(DAYS)} روز`} action={<QuietLink href="/admin/audit">گزارش</QuietLink>}>
+      {ready ? (
+        <Donut
+          total="کار"
+          empty="تو این مدت کاری ثبت نشده."
+          slices={ORDER.map((o) => ({ key: o, label: OUTCOME[o].label, value: split[o], color: color[o], glyph: <OutcomeGlyph outcome={o} /> }))}
+        />
+      ) : (
+        <DonutSkeleton />
+      )}
+    </ChartCard>
+  );
+}
+
+function AdminsDonut() {
+  const admins = useAdmins();
+  const list = admins.data ?? [];
+  return (
+    <ChartCard title="حساب‌های ادمین" action={<QuietLink href="/admin/admins">ادمین‌ها</QuietLink>}>
+      {admins.isPending ? (
+        <DonutSkeleton />
+      ) : admins.isError ? (
+        <LoadError error={admins.error} onRetry={() => admins.refetch()} />
+      ) : (
+        <Donut
+          total="ادمین"
+          slices={[
+            { key: "ready", label: "فعال", value: list.filter((a) => a.isActive && !a.mustChangePassword).length },
+            { key: "temp", label: "فعال، با رمز موقت", value: list.filter((a) => a.isActive && a.mustChangePassword).length },
+            { key: "off", label: "غیرفعال", value: list.filter((a) => !a.isActive).length },
+          ]}
+        />
+      )}
+    </ChartCard>
+  );
+}
+
+const QUEST_KINDS = [
+  { key: "daily", label: "روزانه" },
+  { key: "weekly", label: "هفتگی" },
+  { key: "seasonal", label: "فصلی" },
+  { key: "group", label: "گروهی" },
+] as const;
+
+/** Demo data: the in-memory missions, turned-on ones by kind. */
+function MissionsDonut() {
+  const quests = useAdmin((s) => s.quests);
+  const on = quests.filter((q) => q.enabled);
+  return (
+    <ChartCard title="مأموریت‌های روشن بر اساس نوع" demo action={<QuietLink href="/admin/missions">مأموریت‌ها</QuietLink>}>
+      <Donut total="مأموریت" slices={QUEST_KINDS.map((k) => ({ key: k.key, label: k.label, value: on.filter((q) => q.kind === k.key).length }))} />
+    </ChartCard>
+  );
+}
+
+function QuietLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Link href={href} className="group flex items-center gap-0.5 rounded-sm text-xs font-semibold text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/60">
+      {children}
+      <ChevronRight className="size-3.5 transition-transform rtl:rotate-180 rtl:group-hover:-translate-x-0.5" aria-hidden="true" />
+    </Link>
+  );
+}
+
+/** The top five of something as a ranked bar list: name, a neutral bar to scale, the count. */
+function TopList({ title, rows, ready }: { title: string; rows: { name: string; count: number }[]; ready: boolean }) {
+  const max = Math.max(...rows.map((r) => r.count), 1);
+  return (
+    <ChartCard title={`${title} • ${formatNumber(DAYS)} روز`}>
+      {!ready ? (
+        <div className="flex flex-col gap-3">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-5 w-full" />
+          ))}
+        </div>
+      ) : rows.length === 0 ? (
+        <p className="py-4 text-sm text-muted-foreground">هنوز چیزی نیست.</p>
+      ) : (
+        <ol className="flex flex-col gap-2.5">
+          {rows.map((r) => (
+            <li key={r.name} className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_2.5rem] items-center gap-3">
+              <span className="truncate">
+                <bdi lang="en" dir="ltr" className="font-mono text-[12px]">
+                  {r.name}
+                </bdi>
               </span>
-              <span className="mt-auto border-t border-line pt-3 text-[13px] text-muted-foreground">{previews[href]}</span>
+              <span className="h-2 rounded-full bg-track" aria-hidden="true">
+                <span className="block h-full rounded-full bg-muted-foreground/70" style={{ width: `${(r.count / max) * 100}%` }} />
+              </span>
+              <span className="text-end font-display text-[15px] font-bold">{formatNumber(r.count)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </ChartCard>
+  );
+}
+
+// ---- demo sections, labelled as such
+
+function DemoNumbers() {
+  const s = useAdmin();
+  const predictions = s.users.reduce((n, u) => n + u.predictions, 0);
+  const right = s.users.reduce((n, u) => n + u.right, 0);
+  const items: { href: string; label: string; value: string; coin?: boolean }[] = [
+    { href: "/admin/users", label: "بازیکن", value: formatNumber(s.users.length) },
+    { href: "/admin/users", label: "سکه دست بازیکن‌ها", value: formatCoins(s.users.reduce((n, u) => n + u.coins, 0)), coin: true },
+    { href: "/admin/users", label: "پیش‌بینی درست", value: predictions ? formatPercent((right / predictions) * 100) : "—" },
+    { href: "/admin/banners", label: "بنر روی خانه", value: formatNumber(s.banners.length) },
+    { href: "/admin/shop", label: "کالای روشن فروشگاه", value: formatNumber(s.shop.filter((i) => i.enabled).length) },
+    { href: "/admin/missions", label: "مأموریت فعال", value: formatNumber(s.quests.filter((q) => q.enabled).length) },
+  ];
+  return (
+    <section aria-labelledby="demo" className="rounded-xl border border-dashed border-line-strong bg-dots p-4 lg:p-5">
+      <h2 id="demo" className="flex items-center gap-2 text-[13px] font-medium text-muted-foreground">
+        <FlaskConical className="size-4" aria-hidden="true" />
+        دادهٔ آزمایشی: این بخش‌ها هنوز به سرور وصل نیستن
+      </h2>
+      <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-6">
+        {items.map((it) => (
+          <li key={it.label}>
+            <Link href={it.href} className="block rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60">
+              <span className={cn("block font-display text-[22px] leading-tight font-bold", it.coin && "text-live")}>{it.value}</span>
+              <span className="block text-xs text-muted-foreground">{it.label}</span>
             </Link>
-          </motion.li>
+          </li>
         ))}
-      </motion.ul>
-      <p className="flex gap-2 rounded-md border border-dashed border-line-strong bg-dots p-3 text-xs leading-relaxed text-muted-foreground lg:hidden">
-        فعلاً روی دادهٔ آزمایشیه: تغییرها تا رفرش می‌مونن و به بازیکن‌ها نمی‌رسن.
-      </p>
-    </>
+      </ul>
+    </section>
   );
 }

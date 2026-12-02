@@ -1,32 +1,39 @@
 import { cookies } from "next/headers";
 
-import { ADMIN_COOKIE, ADMIN_TTL_MS, passwordMatches, signAdmin } from "@/lib/server/admin-session";
+import { ADMIN_COOKIE, adminBackend, cookieMaxAge } from "@/lib/server/admin-session";
 
-/** Admin sign-in: `ADMIN_USERNAME` + `ADMIN_PASSWORD` from the env buy a signed httpOnly cookie. */
+type Login = { token: string; mustChangePassword: boolean; expiresAtUtc: string };
+
+/** Admin sign-in: the backend checks username + password; its token goes into the httpOnly `lf_admin` cookie. */
 export async function POST(req: Request) {
-  const user = process.env.ADMIN_USERNAME;
-  const secret = process.env.ADMIN_PASSWORD;
-  if (!user || !secret) return Response.json({ error: "off" }, { status: 503 });
   const body = (await req.json().catch(() => null)) as { username?: unknown; password?: unknown } | null;
   const text = (v: unknown) => (typeof v === "string" ? v : "");
-  // both checks always run, so a wrong username takes as long as a wrong password
-  const [userOk, passOk] = await Promise.all([passwordMatches(text(body?.username).trim(), user), passwordMatches(text(body?.password), secret)]);
-  if (!userOk || !passOk) {
-    // shortcut: a flat delay instead of a real rate limit, add one if the panel is ever public
-    await new Promise((r) => setTimeout(r, 800));
-    return Response.json({ error: "wrong" }, { status: 401 });
-  }
-  (await cookies()).set(ADMIN_COOKIE, await signAdmin(secret), {
+  const res = await adminBackend("auth/login", undefined, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ username: text(body?.username).trim(), password: text(body?.password) }),
+  }).catch(() => null);
+  if (!res || res.status >= 500) return Response.json({ error: "offline" }, { status: 502 });
+  if (!res.ok) return Response.json({ error: "wrong" }, { status: 401 });
+
+  const login = (await res.json().catch(() => null)) as Login | null;
+  if (!login?.token) return Response.json({ error: "offline" }, { status: 502 });
+  (await cookies()).set(ADMIN_COOKIE, login.token, {
     httpOnly: true,
-    sameSite: "strict",
+    // lax, not strict: opening the panel from a link in another app (Telegram, mail) must still carry it
+    sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: ADMIN_TTL_MS / 1000,
+    maxAge: cookieMaxAge(login.token, login.expiresAtUtc),
   });
-  return new Response(null, { status: 204 });
+  return Response.json({ mustChangePassword: login.mustChangePassword });
 }
 
+/** Sign out: tell the backend (best effort), then drop the cookie. */
 export async function DELETE() {
-  (await cookies()).delete(ADMIN_COOKIE);
+  const jar = await cookies();
+  const token = jar.get(ADMIN_COOKIE)?.value;
+  if (token) await adminBackend("auth/logout", token, { method: "POST" }).catch(() => null);
+  jar.delete(ADMIN_COOKIE);
   return new Response(null, { status: 204 });
 }

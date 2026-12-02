@@ -1,9 +1,10 @@
 "use client";
 
 /**
- * The admin panel's data. There is no admin API on the backend yet, so every section edits this
- * in-memory copy of the app's mock data: changes last until a reload and reach no player.
- * shortcut: in-memory only, swap each slice for its admin endpoint (with a server-side role check) once the backend has them.
+ * The admin panel's local data, for the sections the backend admin service does not cover yet (banners,
+ * predictions, shop, missions, treasury, players): changes last until a reload and reach no player.
+ * Teams, admin accounts and the audit log are on the backend (`lib/admin/api.ts`, `lib/admin/queries.ts`).
+ * shortcut: in-memory only, swap each slice for its admin endpoint once the backend has them.
  */
 import { create } from "zustand";
 
@@ -22,7 +23,7 @@ import {
   PREDICTION_MIN_STAKE,
   STARTER_TOTAL,
 } from "@/lib/economy";
-import { clubDirectory, matches, promos, type Promo, type Team } from "@/lib/mock-data";
+import { matches, promos, type Promo } from "@/lib/mock-data";
 import { PREDICTION_TYPES, type PredictionType } from "@/lib/predictions";
 import { ADMIN_USERS, type AdminUser } from "./users";
 
@@ -49,7 +50,6 @@ type AdminData = {
   quests: AdminQuest[];
   treasury: Treasury;
   users: AdminUser[];
-  teams: Team[];
 };
 
 type AdminState = AdminData & {
@@ -78,7 +78,6 @@ export const useAdmin = create<AdminState>()((set) => ({
     pointsPerRightCall: POINTS_PER_RIGHT_CALL,
   },
   users: ADMIN_USERS,
-  teams: clubDirectory,
   flash: null,
   set: (key, value) => set({ [key]: value } as Partial<AdminData>),
   notify: (text) => set({ flash: { id: Date.now(), text } }),

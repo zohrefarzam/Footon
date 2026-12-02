@@ -4,7 +4,6 @@ import { useId, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, ImageIcon, Upload } from "lucide-react";
 
-import { BackButton } from "@/components/footon/back-button";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -31,15 +30,12 @@ export function useIsDesktop() {
 
 /**
  * One admin screen: the title, one line on what it does, the screen's main action, then the content.
- * The back button is for phones only; desktop has the sidebar.
+ * Phones reach the other sections from the top bar menu (`AdminShell`), so there is no back button here.
  */
 export function AdminPage({ title, note, action, children }: { title: string; note: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <>
       <header className="flex items-center gap-3 lg:border-b lg:border-line lg:pb-5">
-        <span className="lg:hidden">
-          <BackButton href="/admin" />
-        </span>
         <div className="min-w-0 flex-1">
           <h1 className="text-[22px] font-bold lg:text-[28px]">{title}</h1>
           <p className="text-[13px] text-muted-foreground lg:text-sm">{note}</p>

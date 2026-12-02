@@ -136,8 +136,9 @@ export function createHttpApi(baseUrl: string): GamificationApi {
       throw new ApiError("offline");
     }
     if (res.status === 401) {
-      // providers on /login and /welcome fetch too: only leave a screen that needs a session
-      if (!/^\/(login|welcome|styleguide)/.test(window.location.pathname)) {
+      // providers on /login and /welcome fetch too: only leave a screen that needs a session.
+      // The admin panel has its own session and login (`/admin/login`); a player 401 there means nothing.
+      if (!/^\/(login|welcome|styleguide|admin)(\/|$)/.test(window.location.pathname)) {
         window.location.href = `${window.location.origin}/login`;
       }
       throw new ApiError("unauthorized");

@@ -1,40 +1,78 @@
+import { cookies } from "next/headers";
+
+import { ADMIN_COOKIE } from "./admin-cookie";
+import { backend } from "./session";
+
 /**
- * The admin session: a cookie holding its expiry signed with HMAC-SHA256, keyed by `ADMIN_PASSWORD`
- * (so changing the password signs everyone out). Web Crypto only, so the proxy and route handlers share it.
- * shortcut: one shared password for every admin, replace with the backend's admin role once it has one.
+ * The admin session: the backend admin service's JWT (`/api/admin/auth/login`) in an httpOnly cookie
+ * that expires with the token. The browser never reads it; `/api/admin/*` adds it as a Bearer header.
  */
-export const ADMIN_COOKIE = "lf_admin";
-export const ADMIN_TTL_MS = 12 * 60 * 60 * 1000;
+export { ADMIN_COOKIE };
 
-const enc = new TextEncoder();
-const key = (secret: string) => crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
-const b64 = (buf: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-const unb64 = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+export type AdminMe = { id: string; username: string; permissions: string[]; mustChangePassword: boolean };
 
-export async function signAdmin(secret: string, now = Date.now()) {
-  const exp = String(now + ADMIN_TTL_MS);
-  return `${exp}.${b64(await crypto.subtle.sign("HMAC", await key(secret), enc.encode(`admin:${exp}`)))}`;
+/** A call to the admin service, e.g. `adminBackend("me", token)`. */
+export function adminBackend(path: string, token: string | undefined, init?: RequestInit) {
+  const headers = new Headers(init?.headers);
+  if (token) headers.set("authorization", `Bearer ${token}`);
+  return backend(`admin/${path}`, { ...init, headers });
 }
 
-/** True only for an unexpired token signed with this secret. */
-export async function verifyAdmin(token: string | undefined, secret: string | undefined, now = Date.now()) {
-  if (!token || !secret) return false;
-  const [exp, sig] = token.split(".");
-  if (!exp || !sig || !(Number(exp) > now)) return false;
+/** The `exp` claim of a JWT in ms, or null when it has none. The signature is the backend's business. */
+function jwtExpiry(token: string): number | null {
   try {
-    // subtle.verify compares in constant time
-    return await crypto.subtle.verify("HMAC", await key(secret), unb64(sig), enc.encode(`admin:${exp}`));
+    const part = token.split(".")[1];
+    const json = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/")));
+    return typeof json.exp === "number" ? json.exp * 1000 : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
-/** Constant-time password check (both sides hashed first, so lengths don't leak). */
-export async function passwordMatches(given: string, secret: string) {
-  const [a, b] = await Promise.all([given, secret].map((s) => crypto.subtle.digest("SHA-256", enc.encode(s))));
-  const x = new Uint8Array(a);
-  const y = new Uint8Array(b);
-  let diff = 0;
-  for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
-  return diff === 0;
+/** A UTC timestamp, also when the backend leaves off the zone ("2026-12-02T20:00:00" means UTC, not local). */
+function parseUtc(s: string): number {
+  return Date.parse(/(Z|[+-]\d\d:?\d\d)$/i.test(s) ? s : `${s}Z`);
+}
+
+const FALLBACK_S = 60 * 60;
+
+/**
+ * How long the cookie lives, in seconds: the token's own `exp` first, then `expiresAtUtc` read as UTC,
+ * else an hour. Never zero or negative, so a clock or format quirk can't drop the cookie at once;
+ * an expired token is still refused by the backend, which sends the admin back to the login.
+ */
+export function cookieMaxAge(token: string, expiresAtUtc: string | undefined, now = Date.now()): number {
+  const at = jwtExpiry(token) ?? (expiresAtUtc ? parseUtc(expiresAtUtc) : NaN);
+  const s = Math.floor((at - now) / 1000);
+  return Number.isFinite(s) && s > 60 ? s : FALLBACK_S;
+}
+
+export type AdminCheck = { state: "ok"; me: AdminMe } | { state: "signed-out" } | { state: "unreachable" };
+
+/**
+ * Who is signed in, for server components. Signed out = no cookie, or the backend refused the token;
+ * unreachable = the backend didn't answer (or failed), which is not a reason to send anyone to the login.
+ */
+export async function checkAdmin(): Promise<AdminCheck> {
+  const token = (await cookies()).get(ADMIN_COOKIE)?.value;
+  if (!token) return { state: "signed-out" };
+  const res = await adminBackend("me", token).catch((e: unknown) => {
+    console.warn("[admin] /me did not answer:", e instanceof Error ? e.message : e);
+    return null;
+  });
+  if (!res) return { state: "unreachable" };
+  if (res.status === 401 || res.status === 403) {
+    console.warn(`[admin] /me refused the token (${res.status}); signing in again`);
+    return { state: "signed-out" };
+  }
+  if (!res.ok) {
+    console.warn(`[admin] /me failed with ${res.status}`);
+    return { state: "unreachable" };
+  }
+  const me = (await res.json().catch(() => null)) as AdminMe | null;
+  if (!me?.username) {
+    console.warn("[admin] /me answered without an admin");
+    return { state: "unreachable" };
+  }
+  return { state: "ok", me };
 }

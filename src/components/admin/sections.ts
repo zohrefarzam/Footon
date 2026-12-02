@@ -1,13 +1,18 @@
-import { Crosshair, Image, Landmark, LayoutGrid, ListChecks, Shield, ShoppingBag, Users } from "lucide-react";
+import { Crosshair, History, Image, Landmark, LayoutGrid, ListChecks, Shield, ShoppingBag, UserCog, Users } from "lucide-react";
 
-/** The admin's sections, in nav order. `note` is the one line under each on the overview. */
+/**
+ * The admin's sections, in nav order. `note` is the one line under each on the overview.
+ * `live`: saved on the backend admin service. The rest still edit the in-memory store (see `lib/admin/store.ts`).
+ */
 export const ADMIN_SECTIONS = [
-  { href: "/admin", icon: LayoutGrid, title: "نمای کلی", note: "" },
-  { href: "/admin/banners", icon: Image, title: "بنرهای اصلی", note: "بنرهای صفحهٔ خانه را عوض کن یا بنر تازه بذار" },
-  { href: "/admin/predictions", icon: Crosshair, title: "پیش‌بینی‌ها", note: "نوع‌ها، حداقل شرط، زمان قفل و بازی‌های ۲ برابر" },
-  { href: "/admin/shop", icon: ShoppingBag, title: "فروشگاه", note: "قیمت، سطح لازم و کالاهای تازه" },
-  { href: "/admin/missions", icon: ListChecks, title: "مأموریت‌ها", note: "هدف، جایزه و روشن یا خاموش" },
-  { href: "/admin/treasury", icon: Landmark, title: "خزانه‌داری", note: "قانون‌های سکه: ورودی، سوزاندن، جایزه‌ها" },
-  { href: "/admin/users", icon: Users, title: "کاربران", note: "مشخصات کاربرها و کارهایی که کردن" },
-  { href: "/admin/teams", icon: Shield, title: "تیم‌ها", note: "تیم‌های محبوب را مشخص کن" },
+  { href: "/admin", icon: LayoutGrid, title: "نمای کلی", note: "", live: false },
+  { href: "/admin/banners", icon: Image, title: "بنرهای اصلی", note: "بنرهای صفحهٔ خانه را عوض کن یا بنر تازه بذار", live: false },
+  { href: "/admin/predictions", icon: Crosshair, title: "پیش‌بینی‌ها", note: "نوع‌ها، حداقل شرط، زمان قفل و بازی‌های ۲ برابر", live: false },
+  { href: "/admin/shop", icon: ShoppingBag, title: "فروشگاه", note: "قیمت، سطح لازم و کالاهای تازه", live: false },
+  { href: "/admin/missions", icon: ListChecks, title: "مأموریت‌ها", note: "هدف، جایزه و روشن یا خاموش", live: false },
+  { href: "/admin/treasury", icon: Landmark, title: "خزانه‌داری", note: "قانون‌های سکه: ورودی، سوزاندن، جایزه‌ها", live: false },
+  { href: "/admin/users", icon: Users, title: "کاربران", note: "مشخصات کاربرها و کارهایی که کردن", live: false },
+  { href: "/admin/teams", icon: Shield, title: "تیم‌ها", note: "اسم فارسی تیم‌ها را بنویس یا درست کن", live: true },
+  { href: "/admin/admins", icon: UserCog, title: "ادمین‌ها", note: "حساب ادمین تازه، دسترسی‌ها و رمز", live: true },
+  { href: "/admin/audit", icon: History, title: "گزارش کارها", note: "هر کاری که ادمین‌ها کردن، با نتیجه‌اش", live: true },
 ] as const;

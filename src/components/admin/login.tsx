@@ -23,7 +23,7 @@ import { ADMIN_SECTIONS } from "./sections";
 
 const ERRORS: Record<number, string> = {
   401: "نام کاربری یا رمز درست نیست.",
-  503: "پنل مدیریت روی این سرور خاموشه.",
+  502: "سرور جواب نداد. چند لحظهٔ دیگه دوباره امتحان کن.",
 };
 
 /** A labelled input with a start icon and an optional end slot (the show-password eye). */
@@ -96,7 +96,9 @@ export function AdminLogin() {
       body: JSON.stringify({ username, password }),
     }).catch(() => null);
     if (res?.ok) {
-      router.replace(after);
+      // a temporary password (new admin, or a reset) has to be changed before the panel opens
+      const { mustChangePassword } = (await res.json().catch(() => ({}))) as { mustChangePassword?: boolean };
+      router.replace(mustChangePassword ? "/admin/password" : after);
       router.refresh();
       return;
     }

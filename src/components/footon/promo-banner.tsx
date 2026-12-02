@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { ArrowRight, ArrowUpRight, Trophy } from "lucide-react";
 
 import type { Promo } from "@/lib/mock-data";
@@ -5,8 +6,11 @@ import { cn } from "@/lib/utils";
 import { Football } from "./football";
 import { PromoLink } from "./promo-link";
 
+/** Chips on top of a banner: the row has room for two. */
+export const MAX_BADGES = 2;
+
 /** The banner's picture, drawn in the partner's ink and accent. Decorative. */
-function PromoArt({ art, ink, accent }: { art: Promo["art"]; ink: string; accent: string }) {
+function PromoArt({ art, ink, accent }: { art: NonNullable<Promo["art"]>; ink: string; accent: string }) {
   if (art === "trophy")
     return (
       <span className="relative flex size-full items-center justify-center">
@@ -49,35 +53,57 @@ function PromoArt({ art, ink, accent }: { art: Promo["art"]; ink: string; accent
 }
 
 /**
- * One sponsor banner: the partner's own colours, a "Sponsored" label and the
- * partner name always visible, a display headline, one line, a pill that says
- * where the tap goes, and a drawn picture. The whole card is the link.
- * Commercial rules: labelled, no countdowns or "last chance", never after a
- * loss; prizes go by points.
+ * One Home banner: its own colours, badges on top («تبلیغ» + the partner name
+ * whenever there is a partner), a display headline, one line, a pill that says
+ * where the tap goes, and a picture beside the text (uploaded, or drawn). The
+ * whole card is the link. Commercial rules: labelled, no countdowns or "last
+ * chance", never after a loss; prizes go by points.
  */
 export function PromoBanner({ promo: p, slot, className }: { promo: Promo; slot: number; className?: string }) {
   const [ground, ink, accent] = p.colors;
   const Arrow = p.external ? ArrowUpRight : ArrowRight;
+  const noPicture = !p.image && p.art === "none";
+  const label = [p.partner && `تبلیغ ${p.partner}:`, `${p.headline}.`, p.body, p.cta, p.external && "، سایت بیرونی باز میشه"].filter(Boolean).join(" ");
   return (
     <PromoLink
       id={p.id}
       slot={slot}
       href={p.href}
       external={p.external}
-      aria-label={`تبلیغ ${p.partner}: ${p.headline}. ${p.body} ${p.cta}${p.external ? "، سایت شریک باز میشه" : ""}`}
+      aria-label={label}
       className={cn(
-        "group relative isolate grid h-[188px] grid-cols-[minmax(0,1fr)_88px] gap-3 overflow-hidden rounded-2xl p-4 outline-none transition-transform duration-200 ease-spring active:scale-[0.98] focus-visible:ring-[3px] focus-visible:ring-ring/60",
+        "group relative isolate grid h-[188px] gap-3 overflow-hidden rounded-2xl p-4 text-start outline-none transition-transform duration-200 ease-spring active:scale-[0.98] focus-visible:ring-[3px] focus-visible:ring-ring/60",
+        noPicture ? "grid-cols-1" : "grid-cols-[minmax(0,1fr)_104px] max-[359px]:grid-cols-[minmax(0,1fr)_84px]",
         className,
       )}
     >
       <span aria-hidden="true" className="absolute inset-0 -z-10" style={{ background: ground }} />
-      {/* one quiet accent band along the bottom, in the partner's colour */}
+      {p.background && (
+        <span aria-hidden="true" className="absolute inset-0 -z-10">
+          <Image src={p.background} alt="" fill unoptimized sizes="430px" className="object-cover" />
+          {/* flat veil in the ground colour keeps the ink readable on any photo */}
+          <span className="absolute inset-0 opacity-55" style={{ background: ground }} />
+        </span>
+      )}
+      {/* one quiet accent band along the bottom, in the banner's colour */}
       <span aria-hidden="true" className="absolute inset-x-0 bottom-0 -z-10 h-1" style={{ background: accent }} />
 
       <span aria-hidden="true" className="flex min-w-0 flex-col" style={{ color: ink }}>
-        <span className="truncate pe-2 text-[12px] font-semibold opacity-80">{p.partner}</span>
-        <span className="mt-1.5 line-clamp-2 font-display text-[23px] leading-[1.3] font-extrabold text-balance max-[359px]:text-[20px]">{p.headline}</span>
-        <span className="mt-1 line-clamp-2 text-[12px] leading-relaxed opacity-80 max-[359px]:line-clamp-1">{p.body}</span>
+        <span className="flex h-5 min-w-0 items-center gap-1.5 overflow-hidden">
+          {p.partner && (
+            <span className="shrink-0 rounded-full border px-1.5 text-[11px] leading-[18px] font-medium" style={{ borderColor: `${ink}59` }}>
+              تبلیغ
+            </span>
+          )}
+          {p.badges?.slice(0, MAX_BADGES).map((b) => (
+            <span key={b} className="shrink-0 rounded-full px-2 text-[11px] leading-5 font-semibold" style={{ background: accent, color: ground }}>
+              {b}
+            </span>
+          ))}
+        </span>
+        {p.partner && <span className="mt-1 truncate text-[12px] leading-4 font-semibold opacity-80">{p.partner}</span>}
+        <span className="mt-1.5 line-clamp-2 font-display text-[21px] leading-[1.25] font-extrabold text-balance max-[359px]:text-[19px]">{p.headline}</span>
+        {p.body && <span className="mt-1 line-clamp-1 text-[12px] leading-relaxed opacity-80">{p.body}</span>}
         <span
           className="mt-auto inline-flex h-8 w-fit items-center gap-1 rounded-full px-3 text-[13px] font-semibold whitespace-nowrap transition-transform duration-200 ease-spring group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5"
           style={{ background: ink, color: ground }}
@@ -87,17 +113,16 @@ export function PromoBanner({ promo: p, slot, className }: { promo: Promo; slot:
         </span>
       </span>
 
-      {/* the disclosure sits in the corner above the picture, always visible */}
-      <span
-        aria-hidden="true"
-        className="absolute end-3 top-3 rounded-full border px-1.5 py-px text-[11px] font-medium opacity-80"
-        style={{ borderColor: `${ink}40`, color: ink }}
-      >
-        تبلیغ
-      </span>
-      <span aria-hidden="true" className="flex items-center justify-center pt-5">
-        <PromoArt art={p.art} ink={ink} accent={accent} />
-      </span>
+      {noPicture ? null : p.image ? (
+        <span aria-hidden="true" className="relative mb-1 overflow-hidden rounded-xl border" style={{ borderColor: `${ink}1f` }}>
+          {/* uploads arrive as data URLs and drawn mocks as SVG: nothing for the optimiser to do */}
+          <Image src={p.image} alt="" fill unoptimized sizes="104px" className="object-cover" />
+        </span>
+      ) : (
+        <span aria-hidden="true" className="flex items-center justify-center">
+          <PromoArt art={p.art ?? "trophy"} ink={ink} accent={accent} />
+        </span>
+      )}
     </PromoLink>
   );
 }

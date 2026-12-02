@@ -7,7 +7,8 @@ import type { LiveQuestion } from "@/components/footon/question-card";
 import type { Prediction } from "@/lib/predictions";
 
 /** `colors` = [shirt, trim]; drives the placeholder crest. */
-export type Team = { code: string; name: string; colors?: [string, string]; logo?: string };
+/** `popular`: a club most players follow; pickers can lead with it (set from the admin panel). */
+export type Team = { code: string; name: string; colors?: [string, string]; logo?: string; popular?: boolean };
 
 export type MatchEventKind = "goal" | "yellow" | "red" | "sub" | "var";
 /** One thing that happened. `detail` = who came off for a sub, or the VAR call. */
@@ -789,52 +790,69 @@ export const coinActivity: CoinEntry[] = [
  */
 export type Promo = {
   id: string;
-  partner: string;
-  /** What kind of deal this is, shown next to "Sponsored". */
-  kind: "شریک جایزه" | "شریک تجهیزات" | "شریک پخش";
+  /** A partner makes it a sponsored banner: «تبلیغ» and the name always show. Without one it is the app's own. */
+  partner?: string;
+  /** Short labels at the top («جدید»), at most two. Never scarcity («فقط امروز»). */
+  badges?: string[];
   headline: string;
-  body: string;
+  body?: string;
   cta: string;
   href: string;
   external?: boolean;
+  /** [ground, ink, accent]: the banner's colours, data like a kit. */
   colors: [string, string, string];
-  art: "trophy" | "boot" | "screen";
+  /** A full-bleed picture behind the text, under a veil of the ground colour so the text still reads. */
+  background?: string;
+  /** The picture beside the text: an uploaded image, else a drawn one. */
+  image?: string;
+  /** `none`: no picture, the text takes the full width. */
+  art?: "trophy" | "boot" | "screen" | "none";
 };
 
 export const promos: Promo[] = [
   {
     id: "promo-kestrel-ball",
     partner: "ورزشی کسترل",
-    kind: "شریک جایزه",
-    headline: "یک توپ امضاشده ببر",
-    body: "این هفته توی دسته‌ات جزو سه نفر اول باش. فقط امتیاز حساب میشه.",
+    badges: ["جایزهٔ هفته"],
+    headline: "توپ امضاشدهٔ دربی را ببر",
+    body: "سه نفر اول دستهٔ این هفته می‌برن. فقط امتیاز حساب میشه.",
     cta: "دیدن جدول",
     href: "/leaderboard",
     colors: ["#f2ede1", "#10231a", "#c8392b"],
-    art: "trophy",
+    image: "/promos/signed-ball.svg",
   },
   {
-    id: "promo-northpitch-boots",
-    partner: "نورث‌پیچ",
-    kind: "شریک تجهیزات",
-    headline: "ساخته‌شده برای دقیقهٔ آخر",
-    body: "گلاید جدید. سبکه و روی توپ آرام.",
-    cta: "رفتن به نورث‌پیچ",
-    href: "https://example.com/northpitch",
-    external: true,
-    colors: ["#14171f", "#f4f5f7", "#5b8cff"],
-    art: "boot",
-  },
-  {
-    id: "promo-halfway-tv",
+    id: "promo-halfway-derby",
     partner: "تلویزیون خط میانی",
-    kind: "شریک پخش",
-    headline: "همهٔ بازی‌های لیگ برتر، زنده",
-    body: "آنجا ببین، اینجا پیش‌بینی کن.",
+    badges: ["پخش زنده"],
+    headline: "دربی یکشنبه را زنده ببین",
+    body: "همهٔ بازی‌های لیگ برتر. آنجا ببین، اینجا پیش‌بینی کن.",
     cta: "تماشا در خط میانی",
     href: "https://example.com/halfwayline",
     external: true,
     colors: ["#3b1d5c", "#fbf7ff", "#f2b84b"],
-    art: "screen",
+    image: "/promos/stadium.svg",
+  },
+  {
+    id: "promo-house-league",
+    badges: ["جدید"],
+    headline: "لیگ خودت را با رفیق‌هات بساز",
+    body: "یه بازی انتخاب کن، دعوتشون کن و سر سکه رقابت کنید.",
+    cta: "ساختن لیگ",
+    href: "/challenges/new",
+    colors: ["#183327", "#f3f8f4", "#ffa83e"],
+    image: "/promos/tickets.svg",
+  },
+  {
+    id: "promo-northpitch-boots",
+    partner: "نورث‌پیچ",
+    badges: ["کفش تازه"],
+    headline: "ساخته‌شده برای دقیقهٔ ۹۰",
+    body: "گلاید تازه: سبک، با کنترل بهتر روی چمن خیس.",
+    cta: "دیدن کفش‌ها",
+    href: "https://example.com/northpitch",
+    external: true,
+    colors: ["#14171f", "#f4f5f7", "#5b8cff"],
+    image: "/promos/boots.svg",
   },
 ];

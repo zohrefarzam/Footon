@@ -4,11 +4,11 @@ import { HomeBigFixtures } from "@/components/footon/home-big-fixtures";
 import { FantasyUnlock } from "@/components/footon/fantasy-unlock";
 import { QuestsTile } from "@/components/footon/gamification/quests";
 import { MatchRow } from "@/components/footon/match-row";
-import { PromoCarousel } from "@/components/footon/promo-banner";
+import { HomePromos } from "@/components/footon/home-promos";
 import { SectionHeading } from "@/components/footon/section-heading";
 import { ShopPreview } from "@/components/footon/shop-preview";
 import { Card } from "@/components/ui/card";
-import { matches, promos } from "@/lib/mock-data";
+import { matches } from "@/lib/mock-data";
 
 /**
  * Home, kept short: the partner slot (sponsor banners), tonight's big 2x
@@ -24,7 +24,7 @@ export default function HomePage() {
     <AppShell>
       <h1 className="sr-only">خانه</h1>
 
-      <PromoCarousel promos={promos} />
+      <HomePromos />
 
       {process.env.NEXT_PUBLIC_GAMIFICATION_API ? (
         <HomeBigFixtures />

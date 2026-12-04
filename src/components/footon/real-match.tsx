@@ -5,7 +5,6 @@ import { useCallback, useSyncExternalStore } from "react";
 
 import { AppShell } from "@/components/footon/app-shell";
 import { BackButton } from "@/components/footon/back-button";
-import { CrowdPoll } from "@/components/footon/crowd-poll";
 import { MatchCentre, type MatchSection } from "@/components/footon/match-centre";
 import { MatchFacts } from "@/components/footon/match-facts";
 import { MatchLineups } from "@/components/footon/match-lineups";
@@ -23,7 +22,7 @@ import { useMatchBundle } from "@/lib/football/queries";
 import { useProgress } from "@/lib/gamification/queries";
 import Link from "next/link";
 import { useChallenges } from "@/lib/slips/challenges";
-import { useCrowd, useIsBig, useSaveSlip, useSlip, useVote } from "@/lib/slips/api";
+import { useSaveSlip, useSlip } from "@/lib/slips/api";
 import type { Match } from "@/lib/mock-data";
 
 const noop = () => () => {};
@@ -44,16 +43,13 @@ function useKickedOff(kickoffAt?: string) {
 }
 
 /**
- * Your slip and the crowd poll for one match. The slip loads first, so the builder starts from what you saved.
- * Before kickoff: the builder and the poll. From kickoff: the live questions (each open until its own
- * minute) come first, the pre-match slip reads back locked, and the poll only shows how the crowd called it.
+ * Your slip for one match. The slip loads first, so the builder starts from what you saved.
+ * Before kickoff: the builder. From kickoff: the live questions (each open until its own
+ * minute) come first, and the pre-match slip reads back locked.
  */
-export function RealPredict({ m }: { m: Match }) {
+export function RealPredict({ m, inChallenge = false }: { m: Match; inChallenge?: boolean }) {
   const slip = useSlip(m.id);
-  const crowd = useCrowd(m.id);
   const save = useSaveSlip(m.id);
-  const vote = useVote(m.id);
-  const big = useIsBig(m.id).data;
   const balance = useProgress().data?.coins.free ?? 0;
   const kickedOff = useKickedOff(m.kickoffAt);
   // you made a challenge on this match: your calls go there, not in a separate slip
@@ -63,7 +59,6 @@ export function RealPredict({ m }: { m: Match }) {
   const inPlay = m.status === "live" || (m.status === "upcoming" && kickedOff);
   if (slip.isPending && before) return <PageLoader />;
   const open = before && (slip.data?.editable ?? true);
-  const myPick = crowd.data?.myPick ? (crowd.data.myPick.toLowerCase() as "home" | "draw" | "away") : null;
   return (
     <>
       {inPlay && m.kickoffAt && (
@@ -92,16 +87,12 @@ export function RealPredict({ m }: { m: Match }) {
           onLock={save}
         />
       )}
-      {big && before && !mine && <ChallengeCta matchId={m.id} />}
-      {/* voting closes at kickoff; after that the poll only shows how the crowd called it, if anyone did */}
-      {crowd.data && (before || crowd.data.votes > 0) && (
-        <CrowdPoll home={m.home} away={m.away} crowd={crowd.data} myPick={myPick} onVote={vote} closed={!before} />
-      )}
+      {before && !mine && !inChallenge && <ChallengeCta matchId={m.id} />}
     </>
   );
 }
 
-/** A match on backend data: scoreboard and the sections the backend can fill (facts, stats, line-ups, table, head to head, form). Predict is your slip and the crowd poll. */
+/** A match on backend data: scoreboard and the sections the backend can fill (facts, stats, line-ups, table, head to head, form). Predict is your slip. */
 export function RealMatch({ id }: { id: string }) {
   const today = useSyncExternalStore(noop, () => dateKey(new Date()), () => null);
   const { data, isError } = useMatchBundle(id);

@@ -29,12 +29,21 @@ const sort = (list: Match[]) =>
   list.toSorted((a, b) => order[a.status] - order[b.status] || (a.kickoff ?? "").localeCompare(b.kickoff ?? ""));
 
 /** One folding group (FotMob's competition block): header row + divided match rows. */
-function Group({ title, code, list }: { title: string; code?: string; list: Match[] }) {
+function CompetitionLogo({ src }: { src: string }) {
+  const [broken, setBroken] = useState(false);
+  if (broken) return null;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={src} alt="" loading="lazy" onError={() => setBroken(true)} className="size-5 shrink-0 object-contain" />;
+}
+
+function Group({ title, code, logo, list }: { title: string; code?: string; logo?: string; list: Match[] }) {
   const live = list.some((m) => m.status === "live");
   return (
     <details open className="group overflow-hidden rounded-[20px] border border-line bg-surface">
       <summary className="flex h-11 cursor-pointer list-none items-center gap-2.5 px-4 text-[13px] font-semibold outline-none select-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/60 [&::-webkit-details-marker]:hidden">
-        {code ? (
+        {logo ? (
+          <CompetitionLogo src={logo} />
+        ) : code ? (
           <span className="rounded-[5px] bg-surface-3 px-1 py-px font-mono text-[11px] font-medium text-muted-foreground">{code}</span>
         ) : null}
         <span className="flex-1 truncate">{title}</span>
@@ -62,7 +71,7 @@ function Groups({ list, empty }: { list: Match[]; empty: string }) {
   return (
     <>
       {comps.map((c) => (
-        <Group key={c} title={`${meta(c, list)?.country ?? ""} • ${c}`} code={meta(c, list)?.code} list={list.filter((m) => m.competition === c)} />
+        <Group key={c} title={`${meta(c, list)?.country ?? ""} • ${c}`} code={meta(c, list)?.code} logo={list.find((m) => m.competition === c)?.competitionMeta?.logo} list={list.filter((m) => m.competition === c)} />
       ))}
     </>
   );

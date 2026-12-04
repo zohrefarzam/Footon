@@ -59,7 +59,7 @@ export function RealChallenge({ id }: { id: string }) {
   const inLeague = c.status === "joined" || c.status === "finished";
   const pool = poolLine(c.entry, c.members.length + (c.status === "invited" ? 1 : 0));
 
-  const predict = <RealPredict m={m} />;
+  const predict = <RealPredict m={m} inChallenge />;
   const predictTab =
     c.status === "invited" && c.from ? (
       <ChallengeGate

@@ -38,6 +38,8 @@ const yekanBakh = localFont({
 });
 
 export const metadata: Metadata = {
+  // absolute base for link-preview images (Telegram needs a full https URL); set NEXT_PUBLIC_SITE_URL in production
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
   title: "لاکی فن: بازی را زنده با دوستات پیش‌بینی کن",
   description: "فوتبال رو زنده با دوستات پیش‌بینی کن. رایگانه.",
 };

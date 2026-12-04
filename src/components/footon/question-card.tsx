@@ -39,7 +39,8 @@ export function QuestionCard({
   className,
 }: {
   question: LiveQuestion;
-  onAnswer?: (a: Answer) => void;
+  /** May return a promise: `false` means the answer was not saved, so the card asks again. */
+  onAnswer?: (a: Answer) => void | boolean | Promise<boolean | void>;
   /** Sends the answer to the gamification server (XP, streak). Omit for demo cards. */
   reward?: { matchId: string; questionId: string; kickoffAt: string };
   /** Backend: the answer you already gave this question (so a reload doesn't ask again). */
@@ -49,6 +50,7 @@ export function QuestionCard({
 }) {
   const [answer, setAnswer] = useState<Answer | null>(initialAnswer);
   const [left, setLeft] = useState(question.seconds);
+  const [lost, setLost] = useState(false);
   const reduce = useReducedMotion();
 
   useEffect(() => {
@@ -57,9 +59,16 @@ export function QuestionCard({
     return () => clearInterval(t);
   }, [answer]);
 
-  const pick = (a: Answer) => {
+  const pick = async (a: Answer) => {
+    setLost(false);
     setAnswer(a);
-    onAnswer?.(a);
+    const saved = await onAnswer?.(a);
+    if (saved === false) {
+      // the server never got it: say so and let them answer again
+      setAnswer(null);
+      setLost(true);
+      return;
+    }
     if (reward) {
       const key = `live_${reward.matchId}_${reward.questionId}`; // one answer per question
       void outbox.getState().send({
@@ -113,6 +122,10 @@ export function QuestionCard({
           </span>
         ) : left === 0 ? (
           <span className="shrink-0 text-xs font-semibold text-muted-foreground">قفل شد</span>
+        ) : lost ? (
+          <Button size="sm" variant="secondary" className="h-9 shrink-0 rounded-sm px-3" onClick={() => setLost(false)} role="alert">
+            ثبت نشد، دوباره
+          </Button>
         ) : (
           <div className="flex shrink-0 gap-1.5">
             <Button size="sm" className="h-9 rounded-sm px-3.5" onClick={() => pick("yes")}>
@@ -165,6 +178,11 @@ export function QuestionCard({
               exit={{ opacity: 0, y: 6, filter: "blur(4px)" }}
               className="mt-4 grid grid-cols-2 gap-2"
             >
+              {lost && (
+                <p role="alert" className="col-span-2 text-[13px] font-medium text-muted-foreground">
+                  جوابت ثبت نشد. دوباره بزن.
+                </p>
+              )}
               <Button size="lg" className="h-12 text-base font-bold" onClick={() => pick("yes")}>
                 بله
               </Button>

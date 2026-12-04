@@ -10,7 +10,6 @@ import { kickoffISO } from "@/lib/dates";
 import type { Match, Standing } from "@/lib/mock-data";
 import { cn, ordinal } from "@/lib/utils";
 import { BackButton } from "./back-button";
-import { CrowdPoll } from "./crowd-poll";
 import { LeagueChat, type ChatData } from "./league-chat";
 import { CoinAmount } from "./coin";
 import { LiveDot } from "./live";
@@ -102,11 +101,9 @@ export function LiveMatch({ match: m, league, backHref = "/" }: { match: Match; 
         )}
       </Card>
 
-      {m.crowd && <CrowdPoll home={m.home} away={m.away} crowd={m.crowd} closed />}
     </>
   ) : (
     <>
-      {m.crowd && <CrowdPoll home={m.home} away={m.away} crowd={m.crowd} closed />}
       <Card variant="dashed" className="items-start gap-3 p-4">
         <div>
           <p className="text-[15px] font-semibold">لحظهٔ بعدی را با دوستانت پیش‌بینی کن</p>

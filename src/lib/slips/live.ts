@@ -11,6 +11,7 @@ import { z } from "zod";
 
 import { getJson } from "@/lib/api/get";
 import { ApiError } from "@/lib/gamification/api/client";
+import { formatNumber } from "@/lib/format";
 import type { LiveQuestion } from "@/components/footon/question-card";
 
 const n = z.coerce.number();
@@ -29,6 +30,26 @@ const Question = z.object({
   myOutcome: z.string().nullish(),
   yesShare: n,
 });
+
+const EVENTS: Record<string, string> = {
+  corner: "کرنر",
+  card: "کارت",
+  "yellow card": "کارت زرد",
+  "red card": "کارت قرمز",
+  goal: "گل",
+  penalty: "پنالتی",
+  foul: "خطا",
+  offside: "آفساید",
+  substitution: "تعویض",
+  "shot on target": "شوت در چارچوب",
+};
+
+/** The backend writes questions in English ("Card before 17'?"); the ones we know read in Persian, any other stays as it came. */
+export const faQuestion = (text: string) => {
+  const m = /^(.+?)\s+before\s+(\d+)'?\s*\?$/i.exec(text.trim());
+  const event = m && EVENTS[m[1].toLowerCase()];
+  return m && event ? `${event} قبل از دقیقهٔ ${formatNumber(Number(m[2]))}؟` : text;
+};
 
 const yn = (a: string | null | undefined) => (a === "Yes" ? "yes" : a === "No" ? "no" : null);
 
@@ -54,7 +75,7 @@ export const useCurrentQuestion = (matchId: string) =>
       if (!q.open) {
         const done = q.status === "Resolved" || q.status === "Void";
         const outcome = q.myOutcome === "Right" ? "right" : q.myOutcome === "Wrong" ? "wrong" : q.status === "Void" ? "void" : null;
-        return { kind: done ? "done" : "waiting", id: q.questionId, index: q.index, total: q.total, text: q.text, myAnswer, correct: yn(q.correctAnswer), outcome };
+        return { kind: done ? "done" : "waiting", id: q.questionId, index: q.index, total: q.total, text: faQuestion(q.text), myAnswer, correct: yn(q.correctAnswer), outcome };
       }
       return {
         kind: "open",
@@ -63,7 +84,7 @@ export const useCurrentQuestion = (matchId: string) =>
         question: {
           index: q.index,
           total: q.total,
-          text: q.text,
+          text: faQuestion(q.text),
           seconds: Math.max(0, Math.round((Date.parse(q.closesAtUtc) - Date.now()) / 1000)),
           yesShare: q.yesShare,
           resolvesAt: `دقیقهٔ ${q.deadlineMinute}`,
@@ -78,22 +99,36 @@ const Me = z.object({ calls: n, right: n, points: n, streak: n });
 export const useLiveStats = (matchId: string, fast = false) =>
   useQuery({ queryKey: ["live", "me", matchId], queryFn: () => getJson(`predictions/live/${matchId}/me`, Me), refetchInterval: fast ? 4_000 : 15_000 });
 
-/** Sends your Yes / No for the question; the question and your stats refresh behind it. */
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Sends your Yes / No for the question; the question and your stats refresh behind it.
+ * A server hiccup or a dropped connection is tried again (twice); a refusal (the question
+ * closed, not signed in) is not. Resolves `true` once the server has your answer, `false` when it
+ * hasn't, so the card can say so instead of looking answered.
+ */
 export function useAnswerQuestion(matchId: string, questionId: string) {
   const qc = useQueryClient();
   const m = useMutation({
     mutationFn: async (answer: "yes" | "no") => {
-      const res = await fetch(`/api/predictions/live/${matchId}/questions/${questionId}/answer`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ answer: answer === "yes" ? "Yes" : "No" }),
-      });
-      if (!res.ok) throw new ApiError("server", `HTTP ${res.status}`);
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const res = await fetch(`/api/predictions/live/${matchId}/questions/${questionId}/answer`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ answer: answer === "yes" ? "Yes" : "No" }),
+        }).catch(() => null);
+        if (res?.ok) return;
+        // a retry that hits "already answered" means the first try did get through
+        if (res?.status === 409 && attempt > 0) return;
+        if (res && res.status < 500) throw new ApiError("server", `HTTP ${res.status}`);
+        await wait(600 * (attempt + 1));
+      }
+      throw new ApiError("server", "unreachable");
     },
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ["live", "question", matchId] });
       void qc.invalidateQueries({ queryKey: ["live", "me", matchId] });
     },
   });
-  return (a: "yes" | "no") => void m.mutateAsync(a).catch(() => {});
+  return (a: "yes" | "no") => m.mutateAsync(a).then(() => true, () => false);
 }

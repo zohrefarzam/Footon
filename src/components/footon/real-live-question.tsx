@@ -13,9 +13,11 @@ import { RESULT_WAIT_MS, useLiveMemory } from "@/lib/slips/live-memory";
 function OpenCard({ matchId, kickoffAt, q, rightNow, clock }: { matchId: string; kickoffAt: string; q: Extract<CurrentQuestion, { kind: "open" }>; rightNow: number; clock: number }) {
   const answer = useAnswerQuestion(matchId, q.id);
   const remember = useLiveMemory((m) => m.remember);
-  const onAnswer = (a: "yes" | "no") => {
-    answer(a);
-    remember(matchId, { id: q.id, index: q.question.index, total: q.question.total, text: q.question.text, myAnswer: a, rightBefore: rightNow, at: clock || Date.now() });
+  const onAnswer = async (a: "yes" | "no") => {
+    const saved = await answer(a);
+    // only a saved answer is remembered; a lost one goes back to Yes / No (see QuestionCard)
+    if (saved) remember(matchId, { id: q.id, index: q.question.index, total: q.question.total, text: q.question.text, myAnswer: a, rightBefore: rightNow, at: clock || Date.now() });
+    return saved;
   };
   return <QuestionCard question={q.question} initialAnswer={q.myAnswer} onAnswer={onAnswer} reward={{ matchId, questionId: q.id, kickoffAt }} />;
 }

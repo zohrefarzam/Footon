@@ -98,9 +98,9 @@ export function MatchCentre({
       <div ref={tabsTopRef} aria-hidden="true" className="scroll-mt-14" />
 
       <Tabs value={tab} onValueChange={changeTab} className="flex flex-col gap-4">
-        <TabsList aria-label="بخش‌های بازی" className="sticky top-14 z-20 bg-background">
+        <TabsList aria-label="بخش‌های بازی" className="sticky top-14 z-20 gap-0 bg-background px-2.5">
           {sections.map((s) => (
-            <TabsTrigger key={s.value} value={s.value} className="gap-1.5">
+            <TabsTrigger key={s.value} value={s.value} className="flex-1 justify-center gap-1 px-1 text-[12px] after:inset-x-1 max-[359px]:text-[11px]">
               {s.label}
               {s.badge}
             </TabsTrigger>

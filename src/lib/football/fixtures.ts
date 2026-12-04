@@ -12,7 +12,7 @@ const Team = z.object({ id: n, name: z.string(), code: z.string().nullish(), log
 
 export const Fixture = z.object({
   id: z.string(),
-  competition: z.object({ id: n, name: z.string(), country: z.string().nullish(), countryCode: z.string().nullish() }),
+  competition: z.object({ id: n, name: z.string(), country: z.string().nullish(), countryCode: z.string().nullish(), logo: z.string().nullish() }),
   homeTeam: Team,
   awayTeam: Team,
   kickoffUtc: z.string(),
@@ -51,6 +51,9 @@ export function toMatch(f: Fixture, today: string): Match {
     kickoffAt: f.kickoffUtc,
     caption: f.competition.name,
     competition: f.competition.name,
-    competitionMeta: f.competition.country ? { country: f.competition.country, code: f.competition.countryCode ?? "" } : undefined,
+    competitionMeta:
+      f.competition.country || f.competition.logo
+        ? { country: f.competition.country ?? "", code: f.competition.countryCode ?? "", logo: f.competition.logo ?? undefined }
+        : undefined,
   };
 }

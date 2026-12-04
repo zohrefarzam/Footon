@@ -43,7 +43,7 @@ export type Match = {
   today?: string;
   /** Backend fixtures: the kickoff instant (ISO). */
   kickoffAt?: string;
-  competitionMeta?: { country: string; code: string };
+  competitionMeta?: { country: string; code: string; logo?: string };
   /** Set when you play this match in one of your leagues. */
   league?: string;
   /** Your part in this match (points, calls), when you've made calls on it. */

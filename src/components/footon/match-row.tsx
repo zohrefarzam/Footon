@@ -46,7 +46,7 @@ export function MatchRow({
   const team = (i: 0 | 1) => {
     const t = i === 0 ? match.home : match.away;
     return (
-      <span className={cn("flex min-w-0 items-center gap-2", i === 0 ? "flex-row-reverse text-start" : "text-end")}>
+      <span className={cn("flex min-w-0 items-center gap-2", i === 0 && "flex-row-reverse")}>
         <TeamCrest code={t.code} colors={t.colors} logo={t.logo} size="xs" className="shrink-0" />
         <span className={cn("min-w-0 flex-1 line-clamp-2 text-[13px] leading-snug font-semibold", lost(i) && "text-muted-foreground")}>
           <span className="max-[359px]:hidden">{t.name}</span>

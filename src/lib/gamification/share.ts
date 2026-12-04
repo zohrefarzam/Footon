@@ -20,8 +20,18 @@ export async function shareToTelegram({ text, url, file, direct = false }: { tex
     return "telegram";
   }
   if (direct && !file) {
-    window.open(telegramShareUrl(text, url), "_blank", "noopener");
-    return "link";
+    const link = telegramShareUrl(text, url);
+    const phone = typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    if (!phone) {
+      window.open(link, "_blank", "noopener");
+      return "link";
+    }
+    // on a phone, open the Telegram app at its contact picker; if it didn't take over, fall back to the web page
+    window.location.href = link.replace("https://t.me/share/url", "tg://msg_url");
+    setTimeout(() => {
+      if (!document.hidden) window.open(link, "_blank", "noopener");
+    }, 1500);
+    return "telegram";
   }
 
   const nav = typeof navigator !== "undefined" ? navigator : undefined;

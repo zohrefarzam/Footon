@@ -22,7 +22,7 @@ import { useMatchBundle } from "@/lib/football/queries";
 import { useProgress } from "@/lib/gamification/queries";
 import Link from "next/link";
 import { useChallenges } from "@/lib/slips/challenges";
-import { useIsBig, useSaveSlip, useSlip } from "@/lib/slips/api";
+import { useSaveSlip, useSlip } from "@/lib/slips/api";
 import type { Match } from "@/lib/mock-data";
 
 const noop = () => () => {};
@@ -31,7 +31,6 @@ const noop = () => () => {};
 export function RealPredict({ m }: { m: Match }) {
   const slip = useSlip(m.id);
   const save = useSaveSlip(m.id);
-  const big = useIsBig(m.id).data;
   const balance = useProgress().data?.coins.free ?? 0;
   // you made a challenge on this match: your calls go there, not in a separate slip
   const mine = useChallenges(m.today ?? null).all.find((c) => c.matchId === m.id && c.mine && c.status === "joined");
@@ -58,7 +57,7 @@ export function RealPredict({ m }: { m: Match }) {
           onLock={save}
         />
       )}
-      {big && m.status === "upcoming" && !mine && <ChallengeCta matchId={m.id} />}
+      {m.status === "upcoming" && !mine && <ChallengeCta matchId={m.id} />}
     </>
   );
 }

@@ -150,7 +150,7 @@ export default async function MatchPage({ params }: PageProps<"/match/[id]">) {
   const predict = (
     <>
       {builder}
-      {m.boost && !pool && <ChallengeCta matchId={m.id} />}
+      {!done && !pool && <ChallengeCta matchId={m.id} />}
       <MatchTables
         joinedFree={!!m.you?.calls || !!predictionSlips[m.id]?.length}
         coin={pool && { league: pool.name, entry: pool.entry, players: pool.members.length, href: `/challenges/${pool.id}` }}

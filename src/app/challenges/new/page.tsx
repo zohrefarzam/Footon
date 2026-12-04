@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { wallet } from "@/lib/mock-data";
 import { CreateLeagueForm } from "./create-league-form";
 
-/** `?match=` (from a big match's page) arrives with that match picked. Read inside Suspense so the page shell can still prerender. */
+/** `?match=` (from a match page) arrives with that match picked. Read inside Suspense so the page shell can still prerender. */
 async function Form({ searchParams }: { searchParams: PageProps<"/challenges/new">["searchParams"] }) {
   const { match } = await searchParams;
   return <CreateLeagueForm balance={wallet.coins} matchId={typeof match === "string" ? match : undefined} />;

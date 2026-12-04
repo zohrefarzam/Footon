@@ -109,8 +109,16 @@ export function useJoinChallenge() {
   return (id: string) => m.mutateAsync(id).then(() => true, () => false);
 }
 
-/** The share link without its scheme (the ticket and `https://${link}` add it back). */
-export const linkOf = (c: Pick<Card, "inviteLink">) => (c.inviteLink ?? "").replace(/^https?:\/\//, "");
+/**
+ * The share link without its scheme (the ticket and `https://${link}` add it back). It's this app's own
+ * `/join/<code>` page, not the backend's Telegram bot link: friends open the challenge right in the browser.
+ * Falls back to the server's link when there's no code (or no browser to know our address).
+ */
+export const linkOf = (c: Pick<Card, "inviteLink" | "inviteCode">) => {
+  const origin = typeof location === "undefined" ? "" : location.host;
+  if (c.inviteCode && origin) return `${origin}/join/${encodeURIComponent(c.inviteCode)}`;
+  return (c.inviteLink ?? "").replace(/^https?:\/\//, "");
+};
 
 export type ChallengeDetail = { card: Card; standings: z.infer<typeof Detail>["standings"] };
 

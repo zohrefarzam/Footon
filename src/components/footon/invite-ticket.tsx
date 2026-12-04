@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 export type TicketData = {
   name: string;
   code: string;
-  /** The invite link without the scheme, e.g. `t.me/luckyfan_bot?start=sun9k`. */
+  /** The invite link without the scheme, e.g. `luckyfan.app/join/sun9k`. */
   link: string;
   /** The match, home first: «لیورپول - منچسترسیتی • ۲۱:۰۰». */
   match: string;
@@ -39,7 +39,7 @@ export function InviteTicket({ t, created = false, className }: { t: TicketData;
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
 
-  /** The ticket as a PNG (where Web Share takes files) + the bot link, through the Telegram share chain. */
+  /** The ticket as a PNG (where Web Share takes files) + the invite link, through the Telegram share chain. */
   const share = async () => {
     if (busy) return;
     setBusy(true);

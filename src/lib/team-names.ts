@@ -22,7 +22,9 @@ const FA: Record<string, string> = {
   Benfica: "بنفیکا", Porto: "پورتو", "Sporting CP": "اسپورتینگ", Ajax: "آژاکس", PSV: "پی‌اس‌وی", Feyenoord: "فاینورد", Celtic: "سلتیک", Rangers: "رنجرز",
   Galatasaray: "گالاتاسرای", Fenerbahce: "فنرباغچه", Besiktas: "بشیکتاش",
   // Iran
-  Persepolis: "پرسپولیس", Esteghlal: "استقلال", Sepahan: "سپاهان", Tractor: "تراکتور", "Tractor Sazi": "تراکتور", "Foolad": "فولاد", "Gol Gohar": "گل‌گهر",
+  "Zob Ahan": "ذوب‌آهن", Malavan: "ملوان", Saipa: "سایپا", Nassaji: "نساجی", "Nassaji Mazandaran": "نساجی", Paykan: "پیکان", "Aluminium Arak": "آلومینیوم اراک",
+  "Mes Rafsanjan": "مس رفسنجان", "Sanat Naft": "صنعت نفت", "Havadar": "هوادار", "Shams Azar": "شمس‌آذر", "Chadormalou": "چادرملو", "Esteghlal Khuzestan": "استقلال خوزستان",
+  "Foolad Khuzestan": "فولاد خوزستان", "Mes Kerman": "مس کرمان", "Fajr Sepasi": "فجر سپاسی", "Khoshe Talaee": "خوشه طلایی", Persepolis: "پرسپولیس", Esteghlal: "استقلال", Sepahan: "سپاهان", Tractor: "تراکتور", "Tractor Sazi": "تراکتور", "Foolad": "فولاد", "Gol Gohar": "گل‌گهر",
   // National teams
   Iran: "ایران", "IR Iran": "ایران", Argentina: "آرژانتین", Brazil: "برزیل", France: "فرانسه", England: "انگلیس", Germany: "آلمان", Spain: "اسپانیا",
   Portugal: "پرتغال", Italy: "ایتالیا", Netherlands: "هلند", Belgium: "بلژیک", Croatia: "کرواسی", Uruguay: "اروگوئه", Colombia: "کلمبیا", Mexico: "مکزیک",
@@ -32,4 +34,8 @@ const FA: Record<string, string> = {
 };
 
 /** The Persian name of a team, or the name we were given when we don't know it. */
-export const faTeamName = (name: string) => FA[name.trim()] ?? name;
+export const faTeamName = (name: string) => {
+  const n = name.trim();
+  // the backend writes clubs as "Sepahan FC" / "FC Porto": look the bare name up too
+  return FA[n] ?? FA[n.replace(/\s+(FC|AFC|CF|SC)$/i, "").replace(/^(FC|AFC|CF|SC)\s+/i, "")] ?? name;
+};

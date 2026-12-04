@@ -9,8 +9,8 @@ const description = "بیا با هم پیش‌بینی کنیم! فوتبال �
 export const metadata: Metadata = {
   title,
   description,
-  openGraph: { title, description, type: "website", locale: "fa_IR", siteName: "لاکی فن", images: [{ url: "/og/invite.png", width: 1200, height: 630, alt: title }] },
-  twitter: { card: "summary_large_image", title, description, images: ["/og/invite.png"] },
+  openGraph: { title, description, type: "website", locale: "fa_IR", siteName: "لاکی فن", images: [{ url: "/og/invite-ticket.png", width: 1200, height: 630, alt: title }] },
+  twitter: { card: "summary_large_image", title, description, images: ["/og/invite-ticket.png"] },
 };
 
 export function generateStaticParams() {

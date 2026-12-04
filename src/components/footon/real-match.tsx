@@ -5,7 +5,6 @@ import { useSyncExternalStore } from "react";
 
 import { AppShell } from "@/components/footon/app-shell";
 import { BackButton } from "@/components/footon/back-button";
-import { CrowdPoll } from "@/components/footon/crowd-poll";
 import { MatchCentre, type MatchSection } from "@/components/footon/match-centre";
 import { MatchFacts } from "@/components/footon/match-facts";
 import { MatchLineups } from "@/components/footon/match-lineups";
@@ -23,17 +22,15 @@ import { useMatchBundle } from "@/lib/football/queries";
 import { useProgress } from "@/lib/gamification/queries";
 import Link from "next/link";
 import { useChallenges } from "@/lib/slips/challenges";
-import { useCrowd, useIsBig, useSaveSlip, useSlip, useVote } from "@/lib/slips/api";
+import { useIsBig, useSaveSlip, useSlip } from "@/lib/slips/api";
 import type { Match } from "@/lib/mock-data";
 
 const noop = () => () => {};
 
-/** Your slip and the crowd poll for one match. The slip loads first, so the builder starts from what you saved. */
+/** Your slip for one match. The slip loads first, so the builder starts from what you saved. */
 export function RealPredict({ m }: { m: Match }) {
   const slip = useSlip(m.id);
-  const crowd = useCrowd(m.id);
   const save = useSaveSlip(m.id);
-  const vote = useVote(m.id);
   const big = useIsBig(m.id).data;
   const balance = useProgress().data?.coins.free ?? 0;
   // you made a challenge on this match: your calls go there, not in a separate slip
@@ -41,7 +38,6 @@ export function RealPredict({ m }: { m: Match }) {
 
   if (slip.isPending && m.status !== "live") return <PageLoader />;
   const open = m.status === "upcoming" && (slip.data?.editable ?? true);
-  const myPick = crowd.data?.myPick ? (crowd.data.myPick.toLowerCase() as "home" | "draw" | "away") : null;
   return (
     <>
       {m.status === "live" && m.kickoffAt && <RealLiveQuestion matchId={m.id} kickoffAt={m.kickoffAt} />}
@@ -63,12 +59,11 @@ export function RealPredict({ m }: { m: Match }) {
         />
       )}
       {big && m.status === "upcoming" && !mine && <ChallengeCta matchId={m.id} />}
-      {crowd.data && <CrowdPoll key={myPick ?? "none"} home={m.home} away={m.away} crowd={crowd.data} myPick={myPick} onVote={vote} />}
     </>
   );
 }
 
-/** A match on backend data: scoreboard and the sections the backend can fill (facts, stats, line-ups, table, head to head, form). Predict is your slip and the crowd poll. */
+/** A match on backend data: scoreboard and the sections the backend can fill (facts, stats, line-ups, table, head to head, form). Predict is your slip. */
 export function RealMatch({ id }: { id: string }) {
   const today = useSyncExternalStore(noop, () => dateKey(new Date()), () => null);
   const { data, isError } = useMatchBundle(id);

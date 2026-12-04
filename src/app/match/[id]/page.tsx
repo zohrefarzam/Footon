@@ -4,7 +4,6 @@ import { Trophy } from "lucide-react";
 import { AppShell } from "@/components/footon/app-shell";
 import { BackButton } from "@/components/footon/back-button";
 import { ChallengeCta } from "@/components/footon/challenge-cta";
-import { CrowdPoll } from "@/components/footon/crowd-poll";
 import { LiveMatch } from "@/components/footon/live-match";
 import { RealMatch } from "@/components/footon/real-match";
 import { MatchCentre, type MatchSection } from "@/components/footon/match-centre";
@@ -156,7 +155,6 @@ export default async function MatchPage({ params }: PageProps<"/match/[id]">) {
         joinedFree={!!m.you?.calls || !!predictionSlips[m.id]?.length}
         coin={pool && { league: pool.name, entry: pool.entry, players: pool.members.length, href: `/challenges/${pool.id}` }}
       />
-      {m.crowd && <CrowdPoll home={m.home} away={m.away} crowd={m.crowd} />}
     </>
   );
 

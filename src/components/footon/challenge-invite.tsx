@@ -29,7 +29,7 @@ export function ChallengeInvite({ name, link, code, match }: { name: string; lin
     setTimeout(() => setCopied(false), 1800);
   };
   const share = async () => {
-    const method = await shareToTelegram({ text: `بیا توی چالش «${name}» تا ببینیم کی بهتر پیش‌بینی می‌کنه. ${match}${link ? "" : ` • کد: ${code}`}`, ...(link ? { url } : {}), direct: true });
+    const method = await shareToTelegram({ text: `بیا توی چالش «${name}» تا ببینیم کی بهتر پیش‌بینی می‌کنه. ${match}${link ? "" : ` • کد: ${code}`}`, ...(link ? { url } : {}) });
     if (method) {
       setSent(true);
       setTimeout(() => setSent(false), 2400);

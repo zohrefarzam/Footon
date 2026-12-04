@@ -12,16 +12,11 @@ type TelegramWebApp = { openTelegramLink?: (url: string) => void };
 const telegramShareUrl = (text: string, url?: string) =>
   `https://t.me/share/url?url=${encodeURIComponent(url ?? (typeof location !== "undefined" ? location.origin : ""))}&text=${encodeURIComponent(text)}`;
 
-/** `direct`: skip the browser's share sheet and open Telegram's own share page (a link needs no sheet; only a file does). */
-export async function shareToTelegram({ text, url, file, direct = false }: { text: string; url?: string; file?: File; direct?: boolean }): Promise<ShareMethod | null> {
+export async function shareToTelegram({ text, url, file }: { text: string; url?: string; file?: File }): Promise<ShareMethod | null> {
   const tg = (globalThis as { Telegram?: { WebApp?: TelegramWebApp } }).Telegram?.WebApp;
   if (tg?.openTelegramLink) {
     tg.openTelegramLink(telegramShareUrl(text, url));
     return "telegram";
-  }
-  if (direct && !file) {
-    window.open(telegramShareUrl(text, url), "_blank", "noopener");
-    return "link";
   }
 
   const nav = typeof navigator !== "undefined" ? navigator : undefined;

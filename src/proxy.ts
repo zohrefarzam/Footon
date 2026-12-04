@@ -8,8 +8,12 @@ const BACKEND_ON = !!process.env.NEXT_PUBLIC_GAMIFICATION_API;
  * `/welcome` sets `luckyfan_onboarded` when they claim coins or skip.
  * With a backend configured, signed-out players go to `/login` first, then on to onboarding.
  */
+/** Link-preview crawlers (Telegram, WhatsApp, X, Facebook, Slack...) have no session: let them read an invite page's tags. */
+const PREVIEW_BOT = /TelegramBot|WhatsApp|facebookexternalhit|Twitterbot|Slackbot|Discordbot|LinkedInBot/i;
+
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  if (pathname.startsWith("/join/") && PREVIEW_BOT.test(request.headers.get("user-agent") ?? "")) return NextResponse.next();
   // login comes first: claiming the starter coins and saving clubs need an account
   if (BACKEND_ON && !request.cookies.has("lf_refresh")) {
     const login = new URL("/login", request.url);

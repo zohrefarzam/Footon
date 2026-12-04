@@ -28,7 +28,7 @@ import type { Match } from "@/lib/mock-data";
 const noop = () => () => {};
 
 /** Your slip for one match. The slip loads first, so the builder starts from what you saved. */
-export function RealPredict({ m }: { m: Match }) {
+export function RealPredict({ m, inChallenge = false }: { m: Match; inChallenge?: boolean }) {
   const slip = useSlip(m.id);
   const save = useSaveSlip(m.id);
   const balance = useProgress().data?.coins.free ?? 0;
@@ -57,7 +57,7 @@ export function RealPredict({ m }: { m: Match }) {
           onLock={save}
         />
       )}
-      {m.status === "upcoming" && !mine && <ChallengeCta matchId={m.id} />}
+      {m.status === "upcoming" && !mine && !inChallenge && <ChallengeCta matchId={m.id} />}
     </>
   );
 }

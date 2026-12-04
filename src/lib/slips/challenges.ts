@@ -36,8 +36,8 @@ const Card = z.object({
   rules: z.object({ stake: z.string(), fixed: n.nullish(), cap: n.nullish() }),
   match: z.object({
     id: z.string(),
-    homeTeam: z.object({ name: z.string() }),
-    awayTeam: z.object({ name: z.string() }),
+    homeTeam: z.object({ name: z.string(), logo: z.string().nullish() }),
+    awayTeam: z.object({ name: z.string(), logo: z.string().nullish() }),
     status: z.string(),
     kickoffUtc: z.string(),
     homeGoals: n.nullish(),

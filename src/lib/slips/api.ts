@@ -117,7 +117,7 @@ export function useVote(matchId: string) {
       .catch(() => {});
 }
 
-const TEAM = z.object({ id: n, name: z.string() });
+const TEAM = z.object({ id: n, name: z.string(), logo: z.string().nullish() });
 const MyPredictions = z.object({
   summary: z.object({ openPicks: n, staked: n, couldWin: n }),
   items: z.array(

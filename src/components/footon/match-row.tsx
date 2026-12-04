@@ -46,9 +46,9 @@ export function MatchRow({
   const team = (i: 0 | 1) => {
     const t = i === 0 ? match.home : match.away;
     return (
-      <span className={cn("flex min-w-0 items-center gap-2", i === 0 && "flex-row-reverse text-end")}>
+      <span className={cn("flex min-w-0 items-center gap-2", i === 0 ? "flex-row-reverse text-start" : "text-end")}>
         <TeamCrest code={t.code} colors={t.colors} logo={t.logo} size="xs" className="shrink-0" />
-        <span className={cn("min-w-0 line-clamp-2 text-[13px] leading-snug font-semibold", lost(i) && "text-muted-foreground")}>
+        <span className={cn("min-w-0 flex-1 line-clamp-2 text-[13px] leading-snug font-semibold", lost(i) && "text-muted-foreground")}>
           <span className="max-[359px]:hidden">{t.name}</span>
           <span className="font-display text-[15px] tracking-wide min-[360px]:hidden">{t.code}</span>
         </span>
@@ -122,9 +122,16 @@ export function MatchRow({
     </>
   );
 
-  // symmetric: an edge column on each side, so the score / kickoff box sits on the card's centre line
-  const row =
-    "grid grid-cols-[44px_minmax(0,1fr)_auto_minmax(0,1fr)_44px] items-center gap-1.5 px-1.5 py-2.5 max-[359px]:grid-cols-[30px_minmax(0,1fr)_auto_minmax(0,1fr)_30px] max-[359px]:gap-1 max-[359px]:px-1";
+  // symmetric: an edge column on each side, so the score / kickoff box sits on the card's centre line.
+  // The edges are only wide when they carry something (a boost tag, your calls / points); otherwise they
+  // shrink to the chevron's width and the team names get the room.
+  const wideEdge = !!you || (showBoost && !!match.boost && !done);
+  const row = cn(
+    "grid items-center gap-1.5 px-1.5 py-2.5 max-[359px]:gap-1 max-[359px]:px-1",
+    wideEdge
+      ? "grid-cols-[44px_minmax(0,1fr)_auto_minmax(0,1fr)_44px] max-[359px]:grid-cols-[30px_minmax(0,1fr)_auto_minmax(0,1fr)_30px]"
+      : "grid-cols-[24px_minmax(0,1fr)_auto_minmax(0,1fr)_24px] max-[359px]:grid-cols-[20px_minmax(0,1fr)_auto_minmax(0,1fr)_20px]",
+  );
 
   return (
     <div className={cn("[&+&]:border-t [&+&]:border-line", className)}>

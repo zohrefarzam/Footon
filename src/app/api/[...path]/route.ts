@@ -1,7 +1,6 @@
-import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 
-import { ACCESS, backend, refreshSession } from "@/lib/server/session";
+import { accessToken, backend, refreshSession } from "@/lib/server/session";
 
 /**
  * Same-origin door to the backend (`/api/gamification/me/progress` →
@@ -22,8 +21,8 @@ async function handle(req: NextRequest, { params }: { params: Promise<{ path: st
     return backend(target, { method: req.method, headers, body });
   };
 
-  // the access cookie expires with the token, so a missing one means "refresh first"
-  const token = (await cookies()).get(ACCESS)?.value ?? (await refreshSession());
+  // sliding session: a token that's gone or about to run out is refreshed before the call
+  const token = await accessToken();
   if (!token) return new Response(null, { status: 401 });
 
   let res = await send(token).catch(() => null);

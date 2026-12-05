@@ -23,7 +23,7 @@ import { useMatchBundle } from "@/lib/football/queries";
 import { useProgress } from "@/lib/gamification/queries";
 import Link from "next/link";
 import { useChallenges } from "@/lib/slips/challenges";
-import { useCrowd, useIsBig, useSaveSlip, useSlip, useVote } from "@/lib/slips/api";
+import { useCrowd, useMarkets, useSaveSlip, useSlip, useVote } from "@/lib/slips/api";
 import type { Match } from "@/lib/mock-data";
 
 const noop = () => () => {};
@@ -53,7 +53,8 @@ export function RealPredict({ m }: { m: Match }) {
   const crowd = useCrowd(m.id);
   const save = useSaveSlip(m.id);
   const vote = useVote(m.id);
-  const big = useIsBig(m.id).data;
+  const markets = useMarkets(m.id);
+  const big = (markets.data?.boost ?? 1) > 1;
   const balance = useProgress().data?.coins.free ?? 0;
   const kickedOff = useKickedOff(m.kickoffAt);
   // you made a challenge on this match: your calls go there, not in a separate slip
@@ -61,8 +62,8 @@ export function RealPredict({ m }: { m: Match }) {
 
   const before = m.status === "upcoming" && !kickedOff;
   const inPlay = m.status === "live" || (m.status === "upcoming" && kickedOff);
-  if (slip.isPending && before) return <PageLoader />;
-  const open = before && (slip.data?.editable ?? true);
+  if ((slip.isPending || markets.isPending) && before) return <PageLoader />;
+  const open = before && (slip.data?.editable ?? true) && (markets.data?.open ?? true);
   const myPick = crowd.data?.myPick ? (crowd.data.myPick.toLowerCase() as "home" | "draw" | "away") : null;
   return (
     <>
@@ -85,11 +86,12 @@ export function RealPredict({ m }: { m: Match }) {
       {!(mine && before) && (open || (slip.data?.picks.length ?? 0) > 0) && (
         <PredictionBuilder
           key={open ? "open" : "locked"}
-          match={{ id: m.id, status: open ? "upcoming" : inPlay ? "live" : "finished", kickoff: m.kickoff, kickoffAt: m.kickoffAt, home: m.home.name, away: m.away.name }}
+          match={{ id: m.id, status: open ? "upcoming" : inPlay ? "live" : "finished", kickoff: m.kickoff, kickoffAt: m.kickoffAt, home: m.home.name, away: m.away.name, boost: big }}
           teams={{ home: m.home, away: m.away }}
           initial={slip.data?.picks}
           balance={balance}
           onLock={save}
+          markets={markets.data}
         />
       )}
       {big && before && !mine && <ChallengeCta matchId={m.id} />}

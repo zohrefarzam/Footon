@@ -8,7 +8,7 @@ import { SCORE_MAX } from "@/lib/predictions";
 import { cn } from "@/lib/utils";
 import { PitchMarkings } from "./pitch-markings";
 import { TeamCrest } from "./team-crest";
-import { formatNumber } from "@/lib/format";
+import { formatNumber, formatTimes } from "@/lib/format";
 import { HostMark } from "./host-mark";
 
 /** One side's stepper: − big number +. The number rolls up or down as it changes. */
@@ -59,12 +59,18 @@ export function ScorePicker({
   away,
   value,
   onChange,
+  quote,
+  children,
 }: {
+  /** Shown under the steppers once the score is picked: its stake row. */
+  children?: React.ReactNode;
   home: Team;
   away: Team;
   /** Current call, or undefined while it isn't part of the slip. */
   value?: [number, number];
   onChange: (score: [number, number]) => void;
+  /** The server's price for the current call: coin multiplier and the XP a right call earns. */
+  quote?: { multiplier: number; points: number };
 }) {
   const [h, a] = value ?? [0, 0];
   const clamp = (n: number) => Math.max(0, Math.min(SCORE_MAX, n));
@@ -75,7 +81,17 @@ export function ScorePicker({
         <h3 id="score-picker" className="font-display text-[17px] leading-none font-bold tracking-[0.04em] uppercase">
           نتیجه را بگو
         </h3>
-        <span className="text-xs text-muted-foreground">{value ? "در برگهٔ پیش‌بینی‌ات" : "+ را بزن تا بگی"}</span>
+        <span className="text-xs text-muted-foreground" aria-live="polite">
+          {value && quote ? (
+            <>
+              سکه <span className="font-display text-sm font-bold text-live">{formatTimes(quote.multiplier)}</span> • <span className="font-display text-sm font-bold text-foreground">{formatNumber(quote.points)}</span> XP
+            </>
+          ) : value ? (
+            "در برگهٔ پیش‌بینی‌ات"
+          ) : (
+            "+ را بزن تا بگی"
+          )}
+        </span>
       </div>
       <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-1">
         <Stepper team={home} side="home" value={h} active={!!value} set={(n) => onChange([clamp(n), a])} />
@@ -84,6 +100,7 @@ export function ScorePicker({
         </span>
         <Stepper team={away} side="away" value={a} active={!!value} set={(n) => onChange([h, clamp(n)])} />
       </div>
+      {children && <div className="mt-3">{children}</div>}
     </section>
   );
 }

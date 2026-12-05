@@ -70,6 +70,10 @@ export function predictionOptions(type: PredictionType, home: string, away: stri
   }
 }
 
+/** The label for any pick the server offers, including lines missing from the fixed lists above. */
+export const pickLabel = (type: PredictionType, value: string, home: string, away: string) =>
+  predictionOptions(type, home, away).find((o) => o.value === value)?.label ?? (/^(Over|Under) \d+(\.\d+)?$/.test(value) ? lineLabel(value) : value);
+
 /** Stored picks stay `"Over 2.5"`; the label reads `"بیشتر از ۲٫۵"`. */
 function lineLabel(v: string) {
   const [side, line] = v.split(" ");
@@ -82,12 +86,12 @@ export function predictionSummary(p: Pick<Prediction, "type" | "pick">, home: st
     const sc = parseScore(p.pick);
     return sc ? `${home} ${faDigits(sc[0])}–${faDigits(sc[1])} ${away}` : PREDICTION_LABELS.score;
   }
-  const opt = predictionOptions(p.type, home, away).find((o) => o.value === p.pick);
-  if (!opt) return PREDICTION_LABELS[p.type];
+  if (!p.pick) return PREDICTION_LABELS[p.type];
+  const label = pickLabel(p.type, p.pick, home, away);
   switch (p.type) {
     case "result":
-      return p.pick === "X" ? "مساوی" : `برد ${opt.label}`;
+      return p.pick === "X" ? "مساوی" : `برد ${label}`;
     default:
-      return `${PREDICTION_LABELS[p.type]}: ${opt.label}`;
+      return `${PREDICTION_LABELS[p.type]}: ${label}`;
   }
 }

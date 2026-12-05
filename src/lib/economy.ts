@@ -58,6 +58,12 @@ export const POINTS_PER_RIGHT_CALL = 50;
 /** Coins a right prediction pays: `payout(250)` → 500, on a 2x match → 1,000. */
 export const payout = (stake: number, boosted = false) => stake * PAYOUT_MULTIPLIER * (boosted ? BOOST_MULTIPLIER : 1);
 
+/**
+ * Coins a right prediction pays at the server's price: stake × the pick's multiplier × the match boost, rounded down.
+ * shortcut: assumes `boost` is not already in `multiplier`; check with the backend once a boosted match is priced.
+ */
+export const marketPayout = (stake: number, multiplier: number, boost = 1) => Math.floor(stake * multiplier * boost);
+
 /** Every coin starter missions can pay out over the first seven days. */
 export const STARTER_TOTAL = 15000;
 export const STARTER_DAYS = 7;

@@ -2,22 +2,24 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, CircleDot, Flag, Goal, Lock, Pencil, Swords, X } from "lucide-react";
+import { Check, ChevronDown, CircleDot, Flag, Goal, Lock, Pencil, Swords, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { PREDICTION_MIN_STAKE, STAKE_STEPS, formatCoins, payout, POINTS_PER_RIGHT_CALL } from "@/lib/economy";
+import { PREDICTION_MIN_STAKE, STAKE_STEPS, formatCoins, marketPayout, payout, POINTS_PER_RIGHT_CALL } from "@/lib/economy";
 import type { ChallengeRules, Team } from "@/lib/mock-data";
 import {
   PREDICTION_LABELS,
   PREDICTION_TYPES,
   parseScore,
+  pickLabel,
   predictionOptions,
   predictionSummary,
   scorePick,
   type Prediction,
   type PredictionType,
 } from "@/lib/predictions";
+import type { MatchMarkets } from "@/lib/slips/api";
 import { newIdempotencyKey, outbox, useOutboxEntry, type OutboxEntry } from "@/lib/gamification/outbox";
 import { userTimeZone } from "@/lib/gamification/day";
 import { cn } from "@/lib/utils";
@@ -25,7 +27,28 @@ import { BoostBadge } from "./boost-badge";
 import { Coin, CoinAmount } from "./coin";
 import { Football } from "./football";
 import { ScorePicker } from "./score-picker";
-import { formatNumber, toLatinDigits } from "@/lib/format";
+import { formatNumber, formatSigned, formatTimes, toLatinDigits } from "@/lib/format";
+
+/** The markets behind the "More" disclosure: everything but the score and the result. */
+const MORE: PredictionType[] = PREDICTION_TYPES.filter((t) => t !== "score" && t !== "result");
+
+/** One answer as a chip: the label, and the coin multiplier under it when the server priced it. */
+function OptionChip({ label, multiplier, on, className, ...props }: React.ComponentProps<"button"> & { label: string; multiplier?: number; on: boolean }) {
+  return (
+    <button
+      type="button"
+      {...props}
+      className={cn(
+        "flex min-h-9 min-w-0 flex-1 flex-col items-center justify-center rounded-sm border px-2 py-1 outline-none transition-[transform,background-color,border-color,color] duration-150 ease-spring active:scale-95 focus-visible:ring-[3px] focus-visible:ring-ring/60",
+        on ? "border-primary-line bg-primary-soft text-primary" : "border-line-strong bg-surface-2 text-muted-foreground hover:text-foreground",
+        className,
+      )}
+    >
+      <span className="w-full truncate text-[13px] font-semibold">{label}</span>
+      {multiplier !== undefined && <span className={cn("font-display text-xs font-bold", on ? "text-primary" : "text-live")}>{formatTimes(multiplier)}</span>}
+    </button>
+  );
+}
 
 export function TypeIcon({ type, className }: { type: PredictionType; className?: string }) {
   const c = cn("size-4 shrink-0", className);
@@ -67,6 +90,8 @@ export type PredictionBuilderProps = {
   balance: number;
   /** Backend: saves the slip. Resolves false when it didn't reach the server (the slip then stays open). */
   onLock?: (items: Prediction[]) => Promise<boolean>;
+  /** Backend: the server's prices. Options, payouts and XP then come from here instead of the fixed rules. */
+  markets?: Pick<MatchMarkets, "boost" | "options">;
 };
 
 /**
@@ -75,7 +100,7 @@ export type PredictionBuilderProps = {
  * Until kickoff the slip stays editable; after it, it reads back right / wrong.
  * A challenge can fix the stake per prediction and cap the total.
  */
-export function PredictionBuilder({ match: m, teams, initial = [], rules, balance, onLock }: PredictionBuilderProps) {
+export function PredictionBuilder({ match: m, teams, initial = [], rules, balance, onLock, markets }: PredictionBuilderProps) {
   const open = m.status === "upcoming";
   const [items, setItems] = useState<Prediction[]>(initial);
   const [locked, setLocked] = useState(initial.length > 0);
@@ -103,6 +128,26 @@ export function PredictionBuilder({ match: m, teams, initial = [], rules, balanc
       setItems((xs) => [{ id: `new-${seq}`, type: "score", pick: scorePick(h, a), stake: minFor("score") }, ...xs]);
       setSeq((n) => n + 1);
     }
+  };
+  const resultItem = items.find((p) => p.type === "result");
+  /** Picks an answer for a market; tapping your current answer again takes the market off the slip. */
+  const choose = (t: PredictionType, pick: string) => {
+    const item = items.find((p) => p.type === t);
+    if (item?.pick === pick) toggleType(t);
+    else if (item) update(item.id, { pick });
+    else {
+      setItems((xs) => [...xs, { id: `new-${seq}`, type: t, pick, stake: minFor(t) }]);
+      setSeq((n) => n + 1);
+    }
+  };
+  const quote = (p: Pick<Prediction, "type" | "pick">) => markets?.options[p.type]?.find((o) => o.pick === p.pick);
+  const offered = (t: PredictionType) => !markets || !!markets.options[t]?.length;
+  const optionsFor = (t: PredictionType): { value: string; label: string; multiplier?: number }[] =>
+    markets?.options[t]?.map((o) => ({ value: o.pick, label: pickLabel(t, o.pick, m.home, m.away), multiplier: o.multiplier })) ?? predictionOptions(t, m.home, m.away);
+  /** What a right call pays: the server's price when there is one, else the fixed rule. Unpicked on a priced match pays nothing yet. */
+  const winOf = (p: Prediction) => {
+    const q = quote(p);
+    return q ? marketPayout(p.stake, q.multiplier, markets?.boost) : markets ? 0 : payout(p.stake, m.boost);
   };
   const sides = teams ?? {
     home: { code: m.home.slice(0, 3).toUpperCase(), name: m.home },
@@ -134,8 +179,82 @@ export function PredictionBuilder({ match: m, teams, initial = [], rules, balanc
   };
 
   const total = items.reduce((s, p) => s + p.stake, 0);
-  const wins = items.reduce((s, p) => s + payout(p.stake, m.boost), 0);
-  const unpicked = items.filter((p) => !p.pick).length;
+  const wins = items.reduce((s, p) => s + winOf(p), 0);
+  const xp = markets ? items.reduce((s, p) => s + (quote(p)?.points ?? 0), 0) : items.length * POINTS_PER_RIGHT_CALL;
+  const more = MORE.filter(offered);
+  const moreCount = items.filter((p) => MORE.includes(p.type)).length;
+
+  /** A market's answers as chips, each with its price; the chosen one is soft lime. */
+  const optionRow = (t: PredictionType, labelledBy: string, chipClass?: string) => {
+    const pick = items.find((p) => p.type === t)?.pick;
+    return (
+      <div role="group" aria-labelledby={labelledBy} className="flex gap-2">
+        {optionsFor(t).map((o) => (
+          <OptionChip key={o.value} label={o.label} multiplier={o.multiplier} on={pick === o.value} aria-pressed={pick === o.value} onClick={() => choose(t, o.value)} className={chipClass} />
+        ))}
+      </div>
+    );
+  };
+
+  /** Under a picked market: its stake, what it wins, and a way to drop it. */
+  const stakeRow = (p: Prediction) => {
+    const label = PREDICTION_LABELS[p.type];
+    const min = minFor(p.type);
+    return (
+      <div className="animate-in-up flex flex-wrap items-center gap-x-2 gap-y-2 border-t border-line pt-3">
+        {fixed ? (
+          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            مبلغ <CoinAmount value={fixed} className="text-[15px]" />
+            {rules?.setBy && <span>به انتخاب {rules.setBy}</span>}
+          </span>
+        ) : (
+          <>
+            <label htmlFor={`stake-${p.id}`} className="sr-only">
+              مبلغ {label}
+            </label>
+            <div className="relative">
+              <input
+                id={`stake-${p.id}`}
+                inputMode="numeric"
+                autoComplete="off"
+                value={p.stake ? String(p.stake) : ""}
+                onChange={(e) => update(p.id, { stake: Number(toLatinDigits(e.target.value).replace(/\D/g, "").slice(0, 5)) || 0 })}
+                onBlur={() => p.stake < min && update(p.id, { stake: min })}
+                aria-describedby={`stake-min-${p.id}`}
+                className="h-9 w-[84px] rounded-sm border border-line-strong bg-surface-2 ps-2.5 pe-7 font-display text-base font-bold outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/60"
+              />
+              <Coin className="pointer-events-none absolute end-2 top-1/2 size-4 -translate-y-1/2 text-[8px]" />
+            </div>
+            <div className="flex gap-0.5">
+              {STAKE_STEPS.filter((s) => s >= min).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => update(p.id, { stake: s })}
+                  aria-pressed={p.stake === s}
+                  className={cn(
+                    "h-9 rounded-full px-2 font-display text-[13px] font-bold outline-none transition-[transform,color,background-color] duration-150 ease-spring active:scale-95 focus-visible:ring-[3px] focus-visible:ring-ring/60",
+                    p.stake === s ? "bg-surface-3 text-foreground" : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {formatCoins(s)}
+                </button>
+              ))}
+            </div>
+            <span id={`stake-min-${p.id}`} className={cn("sr-only", p.stake < min && "not-sr-only w-full text-xs text-loss")}>
+              حداقل {formatCoins(min)}
+            </span>
+          </>
+        )}
+        <span className="ms-auto flex items-center gap-1.5 text-xs text-muted-foreground">
+          برد <CoinAmount value={winOf(p)} className="text-[15px]" />
+        </span>
+        <Button variant="ghost" size="icon-sm" className="-me-2 size-9" aria-label={`حذف ${label}`} onClick={() => toggleType(p.type)}>
+          <X />
+        </Button>
+      </div>
+    );
+  };
   const lowStake = items.some((p) => p.stake < minFor(p.type));
   const overCap = rules?.cap ? total - rules.cap : 0;
   const short = total - balance;
@@ -190,181 +309,115 @@ export function PredictionBuilder({ match: m, teams, initial = [], rules, balanc
         </p>
       )}
 
-      {editing && <ScorePicker home={sides.home} away={sides.away} value={scoreItem ? parseScore(scoreItem.pick) : undefined} onChange={setScore} />}
-
-      {editing && (
-        <ul className="grid grid-cols-3 gap-2" aria-label="افزودن پیش‌بینی">
-          {PREDICTION_TYPES.filter((t) => t !== "score").map((t) => {
-            const on = items.some((p) => p.type === t);
-            return (
-              <li key={t}>
-                <button
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => toggleType(t)}
-                  className={cn(
-                    "flex h-[60px] w-full flex-col items-start justify-between rounded-lg border px-2.5 py-2 text-start outline-none transition-[transform,background-color,border-color] duration-200 ease-spring active:scale-95 focus-visible:ring-[3px] focus-visible:ring-ring/60",
-                    on ? "border-primary-line bg-primary-soft text-primary" : "border-line bg-surface hover:bg-surface-hover",
-                  )}
-                >
-                  <span className="flex w-full items-center gap-1.5">
-                    <TypeIcon type={t} className={on ? "text-primary" : "text-muted-foreground"} />
-                    {on && <Check className="ms-auto size-3.5" strokeWidth={3} aria-hidden="true" />}
-                  </span>
-                  <span className="w-full truncate text-[13px] font-semibold">{PREDICTION_LABELS[t]}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+      {editing && offered("score") && (
+        <ScorePicker home={sides.home} away={sides.away} value={scoreItem ? parseScore(scoreItem.pick) : undefined} onChange={setScore} quote={scoreItem && quote(scoreItem)}>
+          {scoreItem && stakeRow(scoreItem)}
+        </ScorePicker>
       )}
 
-      {items.length > 0 ? (
-        <Card className="overflow-hidden">
-          <ul>
-            {items.map((p) => {
-              const label = PREDICTION_LABELS[p.type];
-              const min = minFor(p.type);
+      {/* result: the 1 / X / 2 answer itself; one tap picks it, a second tap drops it */}
+      {editing && offered("result") && (
+        <section aria-labelledby={`result-${m.id}`} className="flex flex-col gap-3 rounded-2xl border border-line-strong bg-surface p-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <h3 id={`result-${m.id}`} className="font-display text-[17px] leading-none font-bold">
+              برد یا مساوی؟
+            </h3>
+            <span className="text-xs text-muted-foreground">{resultItem ? "دوباره بزنی، برمی‌داره" : "یکی را بزن"}</span>
+          </div>
+          {optionRow("result", `result-${m.id}`, "min-h-14")}
+          {resultItem && stakeRow(resultItem)}
+        </section>
+      )}
+
+      {/* more: goals, corners, cards, penalty; folded until you open it or have one picked */}
+      {editing && more.length > 0 && (
+        <details open={moreCount > 0} className="group overflow-hidden rounded-2xl border border-line-strong bg-surface">
+          <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 outline-none hover:bg-surface-hover focus-visible:ring-[3px] focus-visible:ring-ring/60 focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
+            <span className="min-w-0 flex-1">
+              <span className="block font-display text-[17px] leading-none font-bold">پیش‌بینی‌های بیشتر</span>
+              <span className="mt-1.5 block truncate text-xs text-muted-foreground">{more.map((t) => PREDICTION_LABELS[t]).join("، ")}</span>
+            </span>
+            {moreCount > 0 && (
+              <span className="flex h-6 shrink-0 items-center rounded-full border border-primary-line bg-primary-soft px-2.5 text-xs font-semibold text-primary">
+                {formatNumber(moreCount)} انتخاب
+              </span>
+            )}
+            <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <ul className="border-t border-line">
+            {more.map((t) => {
+              const item = items.find((p) => p.type === t);
               return (
-                <li key={p.id} className="animate-in-up flex flex-col gap-3 px-4 py-3.5 [&+&]:border-t [&+&]:border-line">
-                  {editing ? (
-                    <>
-                      <div className="flex items-center gap-2.5">
-                        <TypeIcon type={p.type} className="text-muted-foreground" />
-                        <span className="flex-1 text-[15px] font-semibold">{label}</span>
-                        <Button variant="ghost" size="icon-sm" className="-me-2 size-9" aria-label={`حذف ${label}`} onClick={() => toggleType(p.type)}>
-                          <X />
-                        </Button>
-                      </div>
-
-                      {p.type === "score" ? (
-                        <p className="flex items-center justify-between gap-3 rounded-sm border border-primary-line bg-primary-soft px-3 py-2 text-[13px] font-semibold text-primary">
-                          <span className="truncate">{predictionSummary(p, m.home, m.away)}</span>
-                          <span className="shrink-0 text-xs font-medium text-muted-foreground">بالا عوضش کن</span>
-                        </p>
-                      ) : (
-                      <div role="radiogroup" aria-label={`${label}: انتخاب تو`} className="flex gap-1.5">
-                        {predictionOptions(p.type, m.home, m.away).map((o) => {
-                          const on = p.pick === o.value;
-                          return (
-                            <button
-                              key={o.value}
-                              type="button"
-                              role="radio"
-                              aria-checked={on}
-                              onClick={() => update(p.id, { pick: o.value })}
-                              className={cn(
-                                "h-9 min-w-0 flex-1 truncate rounded-sm border px-2 text-[13px] font-semibold outline-none transition-[transform,background-color,border-color,color] duration-150 ease-spring active:scale-95 focus-visible:ring-[3px] focus-visible:ring-ring/60",
-                                on ? "border-primary-line bg-primary-soft text-primary" : "border-line-strong bg-surface-2 text-muted-foreground hover:text-foreground",
-                              )}
-                            >
-                              {o.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                      )}
-
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                        {fixed ? (
-                          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                            مبلغ <CoinAmount value={fixed} className="text-[15px]" />
-                            {rules?.setBy && <span>به انتخاب {rules.setBy}</span>}
-                          </span>
-                        ) : (
-                          <>
-                            <label htmlFor={`stake-${p.id}`} className="text-xs text-muted-foreground">
-                              مبلغ
-                            </label>
-                            <div className="relative">
-                              <input
-                                id={`stake-${p.id}`}
-                                inputMode="numeric"
-                                autoComplete="off"
-                                value={p.stake ? String(p.stake) : ""}
-                                onChange={(e) => update(p.id, { stake: Number(toLatinDigits(e.target.value).replace(/\D/g, "").slice(0, 5)) || 0 })}
-                                onBlur={() => p.stake < min && update(p.id, { stake: min })}
-                                aria-describedby={`stake-min-${p.id}`}
-                                className="h-9 w-[92px] rounded-sm border border-line-strong bg-surface-2 ps-2.5 pe-8 font-display text-base font-bold outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/60"
-                              />
-                              <Coin className="pointer-events-none absolute end-2 top-1/2 size-4 -translate-y-1/2 text-[8px]" />
-                            </div>
-                            <div className="flex gap-1">
-                              {STAKE_STEPS.filter((s) => s >= min).map((s) => (
-                                <button
-                                  key={s}
-                                  type="button"
-                                  onClick={() => update(p.id, { stake: s })}
-                                  aria-pressed={p.stake === s}
-                                  className={cn(
-                                    "h-8 rounded-full px-2.5 font-display text-[13px] font-bold outline-none transition-[transform,color,background-color] duration-150 ease-spring active:scale-95 focus-visible:ring-[3px] focus-visible:ring-ring/60",
-                                    p.stake === s ? "bg-surface-3 text-foreground" : "text-muted-foreground hover:text-foreground",
-                                  )}
-                                >
-                                  {formatCoins(s)}
-                                </button>
-                              ))}
-                            </div>
-                            <span id={`stake-min-${p.id}`} className={cn("sr-only", p.stake < min && "not-sr-only text-xs text-loss")}>
-                              حداقل {formatCoins(min)}
-                            </span>
-                          </>
-                        )}
-                        <span className="ms-auto flex items-center gap-1.5 text-xs text-muted-foreground">
-                          برد <CoinAmount value={payout(p.stake, m.boost)} className="text-[15px]" />
-                        </span>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="flex items-center gap-2.5">
-                      <TypeIcon type={p.type} className="text-muted-foreground" />
-                      <div className="min-w-0 flex-1">
-                        <p className={cn("truncate text-[15px] font-semibold", p.result === "wrong" && "text-muted-foreground")}>
-                          {predictionSummary(p, m.home, m.away)}
-                        </p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">{formatCoins(p.stake)} سکه شرط</p>
-                      </div>
-                      {p.result === "right" ? (
-                        <span className="flex flex-col items-end gap-0.5">
-                          <span className="flex items-center gap-1 text-xs font-semibold text-primary">
-                            <Check className="size-3.5" strokeWidth={3} aria-hidden="true" />
-                            درست
-                          </span>
-                          <CoinAmount value={payout(p.stake, m.boost)} signed className="text-[15px]" />
-                        </span>
-                      ) : p.result === "wrong" ? (
-                        <span className="flex items-center gap-1 text-xs font-semibold text-loss">
-                          <X className="size-3.5" strokeWidth={3} aria-hidden="true" />
-                          غلط
-                        </span>
-                      ) : (
-                        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                          برد <CoinAmount value={payout(p.stake, m.boost)} className="text-[15px]" />
-                        </span>
-                      )}
-                    </div>
-                  )}
+                <li key={t} className="flex flex-col gap-2.5 px-4 py-3.5 [&+&]:border-t [&+&]:border-line">
+                  <span id={`m-${t}-${m.id}`} className="flex items-center gap-2 text-[15px] font-semibold">
+                    <TypeIcon type={t} className={item ? "text-primary" : "text-muted-foreground"} />
+                    {PREDICTION_LABELS[t]}
+                  </span>
+                  {optionRow(t, `m-${t}-${m.id}`)}
+                  {item && stakeRow(item)}
                 </li>
               );
             })}
           </ul>
-        </Card>
-      ) : (
-        <p className="rounded-xl border border-dashed border-line-strong px-4 py-5 text-center text-sm text-muted-foreground">
-          {open ? "یکی از گزینه‌های بالا را بزن تا اولین پیش‌بینی‌ات اضافه بشه." : "روی این بازی پیش‌بینی‌ای نداری."}
-        </p>
+        </details>
       )}
 
-      {/* footer: totals and the one action */}
-      <div aria-live="polite" className="flex flex-col gap-2.5">
+      {/* read back: what you locked, and after kickoff whether it came in */}
+      {!editing &&
+        (items.length > 0 ? (
+          <Card className="overflow-hidden">
+            <ul>
+              {items.map((p) => (
+                <li key={p.id} className="flex items-center gap-2.5 px-4 py-3.5 [&+&]:border-t [&+&]:border-line">
+                  <TypeIcon type={p.type} className="text-muted-foreground" />
+                  <div className="min-w-0 flex-1">
+                    <p className={cn("truncate text-[15px] font-semibold", p.result === "wrong" && "text-muted-foreground")}>{predictionSummary(p, m.home, m.away)}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{formatCoins(p.stake)} سکه شرط</p>
+                  </div>
+                  {p.result === "right" ? (
+                    <span className="flex flex-col items-end gap-0.5">
+                      <span className="flex items-center gap-1 text-xs font-semibold text-primary">
+                        <Check className="size-3.5" strokeWidth={3} aria-hidden="true" />
+                        درست
+                      </span>
+                      <CoinAmount value={winOf(p)} signed className="text-[15px]" />
+                    </span>
+                  ) : p.result === "wrong" ? (
+                    <span className="flex items-center gap-1 text-xs font-semibold text-loss">
+                      <X className="size-3.5" strokeWidth={3} aria-hidden="true" />
+                      غلط
+                    </span>
+                  ) : (
+                    <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      برد <CoinAmount value={winOf(p)} className="text-[15px]" />
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </Card>
+        ) : (
+          <p className="rounded-xl border border-dashed border-line-strong px-4 py-5 text-center text-sm text-muted-foreground">روی این بازی پیش‌بینی‌ای نداری.</p>
+        ))}
+
+      {/* the slip bar: totals and the one action, pinned to the bottom while you build */}
+      <div
+        aria-live="polite"
+        className={cn("flex flex-col gap-2.5", editing && items.length > 0 && "sticky bottom-0 z-10 -mx-5 border-t border-line-strong bg-background px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]")}
+      >
         {open && items.length > 0 && (
           <p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            <span>
-              شرط <span className="font-display text-sm font-bold text-foreground">{formatCoins(total)}</span>
-              {rules?.cap ? ` از سقف ${formatCoins(rules.cap)}` : ""} • موجودی {formatCoins(balance)}
+            <span className="flex items-center gap-1.5">
+              اگه همه درست دربیان <CoinAmount value={wins} className="text-[15px]" />
+              {xp > 0 && (
+                <>
+                  • <span className="font-display text-sm font-bold text-foreground">{formatSigned(xp)}</span> {markets ? "XP" : "امتیاز"}
+                </>
+              )}
             </span>
             <span>
-              اگه همه درست دربیان: <CoinAmount value={wins} className="text-sm" /> + {formatNumber(items.length * POINTS_PER_RIGHT_CALL)} امتیاز
+              موجودی {formatCoins(balance)}
+              {rules?.cap ? ` • سقف ${formatCoins(rules.cap)}` : ""}
             </span>
           </p>
         )}
@@ -379,15 +432,9 @@ export function PredictionBuilder({ match: m, teams, initial = [], rules, balanc
               <Button size="lg" disabled>
                 {formatCoins(short)} سکه کم داری
               </Button>
-            ) : unpicked > 0 ? (
-              <Button size="lg" disabled>
-                برای {formatNumber(unpicked)} تای دیگه هم جواب انتخاب کن
-              </Button>
             ) : (
               <Button size="lg" disabled={lowStake} onClick={lockIn} className="justify-between ps-5 pe-4">
-                <span>
-                  ثبت {formatNumber(items.length)} پیش‌بینی
-                </span>
+                <span>ثبت {formatNumber(items.length)} پیش‌بینی</span>
                 <span className="flex items-center gap-1 font-display text-base font-bold">
                   {formatCoins(total)}
                   <Coin className="size-4 text-[8px]" />

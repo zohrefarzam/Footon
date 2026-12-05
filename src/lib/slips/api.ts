@@ -170,9 +170,25 @@ const OpenMatches = z.array(
 );
 const Boost = z.object({ boost: n });
 
-/** Whether a match is a big one (its markets carry a boost): the one markets call `useBigMatches` makes, for a single match. */
-export const useIsBig = (matchId: string) =>
-  useQuery({ queryKey: ["predictions", "boost", matchId], staleTime: 5 * 60_000, queryFn: () => getJson(`predictions/matches/${matchId}/markets`, Boost).then((b) => b.boost > 1, () => false) });
+const Markets = z.object({
+  open: z.boolean(),
+  boost: n,
+  markets: z.array(z.object({ market: z.string(), options: z.array(z.object({ pick: z.string(), multiplier: n, points: n })) })),
+});
+/** One priced pick: `multiplier` × stake is the coins it pays, `points` the XP a right call earns. */
+export type MarketOption = { pick: string; multiplier: number; points: number };
+export type MatchMarkets = { open: boolean; boost: number; options: Partial<Record<PredictionType, MarketOption[]>> };
+
+/** A match's priced markets (`/matches/{id}/markets`), keyed by the UI's prediction types; markets the UI doesn't know are dropped. */
+export const useMarkets = (matchId: string) =>
+  useQuery({
+    queryKey: ["predictions", "markets", matchId],
+    staleTime: 60_000,
+    queryFn: async (): Promise<MatchMarkets> => {
+      const r = await getJson(`predictions/matches/${matchId}/markets`, Markets);
+      return { open: r.open, boost: r.boost, options: Object.fromEntries(r.markets.flatMap((m) => (MARKET[m.market] ? [[MARKET[m.market], m.options]] : []))) };
+    },
+  });
 
 /** How many of the nearest open matches are checked for a boost (one markets call each). */
 const BIG_CHECKED = 10;

@@ -22,9 +22,13 @@ export function MatchPicker({ value, onChange, matchId }: { value: string | null
   const today = useSyncExternalStore(noop, () => dateKey(new Date()), () => null);
   // without a backend the mock fixtures stand in (and no request goes out)
   const mock = !process.env.NEXT_PUBLIC_GAMIFICATION_API;
-  const fixtures = useFixtureDays(mock ? null : today, DAYS);
+  // one request per day, today first; "next day" asks for one more only when you want it. Live scores don't matter here.
+  const [dayCount, setDayCount] = useState(1);
+  const fixtures = useFixtureDays(mock ? null : today, DAYS.slice(0, dayCount), { live: false });
   const matches = mock ? mockMatches : fixtures.matches;
-  const loading = !mock && fixtures.loading;
+  const loading = !mock && (!today || (fixtures.dayStates[0]?.pending ?? true));
+  const loadingMore = !mock && fixtures.dayStates.some((s) => s.pending);
+  const moreDays = !mock && dayCount < DAYS.length;
   // a match is either your own prediction or a challenge, never both
   const solo = useSoloMatchIds(!mock);
   const clear = useClearSlip();
@@ -142,6 +146,16 @@ export function MatchPicker({ value, onChange, matchId }: { value: string | null
                 );
               })}
             </div>
+          )}
+          {moreDays && (
+            <button
+              type="button"
+              disabled={loadingMore}
+              onClick={() => setDayCount((n) => n + 1)}
+              className="flex h-12 w-full items-center justify-center gap-1.5 border-t border-line text-[13px] font-semibold text-muted-foreground outline-none transition-[color,background-color] duration-150 hover:bg-surface-hover hover:text-foreground focus-visible:bg-surface-hover disabled:opacity-60"
+            >
+              {loadingMore ? "صبر کن…" : "بازی‌های روز بعد"}
+            </button>
           )}
         </div>
       )}

@@ -45,7 +45,7 @@ function markOnboarded() {
   document.cookie = "luckyfan_onboarded=1; path=/; max-age=31536000; samesite=lax";
 }
 
-export function OnboardingFlow({ data }: { data: OnboardingData }) {
+export function OnboardingFlow({ data, after = "/" }: { data: OnboardingData; /** Where to go when it is done: home, or the invite link they arrived with. */ after?: string }) {
   const ready = useSplashDone();
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState(1);
@@ -65,16 +65,20 @@ export function OnboardingFlow({ data }: { data: OnboardingData }) {
     setStep(to);
   };
 
-  const claim = () => {
+  const claim = async () => {
     setClaimed(true);
-    // with a backend the server pays the starter coins; a repeat or a failure never blocks onboarding
-    if (process.env.NEXT_PUBLIC_GAMIFICATION_API) {
-      void fetch("/api/wallet/onboarding/claim", { method: "POST" })
-        .then(() => qc.invalidateQueries({ queryKey: gamificationKeys.progress }))
-        .catch(() => {});
-    }
     markOnboarded();
-    setTimeout(() => router.replace("/"), reduce ? 300 : 1500);
+    // with a backend the wallet service pays the starter coins (POST /api/wallet/onboarding/claim);
+    // a repeat or a failure never blocks onboarding, and the animation never waits longer than it has to
+    const paid = live
+      ? fetch("/api/wallet/onboarding/claim", { method: "POST" })
+          .then(() => qc.invalidateQueries({ queryKey: gamificationKeys.progress }))
+          .catch(() => {})
+      : Promise.resolve();
+    await Promise.all([paid, new Promise((r) => setTimeout(r, reduce ? 300 : 1500))]);
+    // the client router may still hold the old "/ → /welcome" redirect: refresh drops it before we leave
+    router.refresh();
+    router.replace(after);
   };
 
   // right to left: the next step comes in from the left (the reading direction), the last one leaves to the right
@@ -175,7 +179,7 @@ export function OnboardingFlow({ data }: { data: OnboardingData }) {
           <p className="text-[13px] text-muted-foreground">
             قبلاً اینجا بودی؟{" "}
             <Link
-              href="/"
+              href={after}
               prefetch={false}
               replace
               onClick={markOnboarded}

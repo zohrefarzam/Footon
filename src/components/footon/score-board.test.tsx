@@ -32,8 +32,13 @@ describe("ScoreBoard", () => {
     ]);
     expect(column("مساوی").getAllByRole("button")).toHaveLength(1);
 
+    // the card never grows: "All scores" opens a sheet that holds every score
     await userEvent.click(screen.getByRole("button", { name: /همهٔ نتیجه‌ها/ }));
-    expect(column("برد چلسی").getAllByRole("button")).toHaveLength(5);
+    const sheet = within(await screen.findByRole("dialog"));
+    expect(sheet.getAllByRole("button", { name: /چلسی ۵، لیورپول ۰/ })).toHaveLength(1);
+    await userEvent.click(sheet.getByRole("button", { name: /چلسی ۵، لیورپول ۰/ }));
+    expect(onPick).toHaveBeenCalledWith("5-0");
+    expect(screen.queryByRole("dialog")).toBeNull();
 
     await userEvent.click(homeWins[0]);
     expect(onPick).toHaveBeenCalledWith("2-1");

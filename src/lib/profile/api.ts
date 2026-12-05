@@ -111,3 +111,20 @@ export function useSaveClubs(idOf: Record<string, number>) {
   });
   return (codes: string[]) => void m.mutateAsync(codes).catch(() => {});
 }
+
+const Me = z.object({ displayName: z.string().nullish(), username: z.string(), initial: z.string().nullish(), avatarUrl: z.string().nullish(), phoneNumber: z.string().nullish() });
+
+export type CurrentUser = { name: string; initial: string; avatarUrl?: string; /** Phone number, else the username: the quiet line under the name. */ sub?: string };
+
+/** Who is signed in (identity service `users/me`): name, initial, avatar, phone. */
+export const useCurrentUser = (enabled = true) =>
+  useQuery({
+    queryKey: ["profile", "me"],
+    enabled,
+    staleTime: 5 * 60_000,
+    queryFn: async (): Promise<CurrentUser> => {
+      const u = await getJson("identity/users/me", Me);
+      const name = u.displayName?.trim() || u.username;
+      return { name, initial: u.initial?.trim() || name.slice(0, 1), avatarUrl: u.avatarUrl ?? undefined, sub: u.phoneNumber ?? u.username };
+    },
+  });

@@ -5,6 +5,7 @@
 import { z } from "zod";
 
 import type { Lineup, Match, MatchEvent, MatchPreview, MatchStat, TableRow } from "@/lib/mock-data";
+import { faTeamName } from "@/lib/team-names";
 import { Fixture, toMatch } from "./fixtures";
 
 const n = z.coerce.number();
@@ -36,7 +37,7 @@ export const Lineups = z.object({ home: LineupSide, away: LineupSide });
 export const H2H = z.object({ homeTeamWins: n, draws: n, awayTeamWins: n });
 export const FormRes = z.object({ home: z.array(z.string()), away: z.array(z.string()) });
 export const Standings = z.object({
-  rows: z.array(z.object({ rank: n, team: z.object({ code: z.string().nullish(), name: z.string() }), played: n, goalDifference: n, points: n })),
+  rows: z.array(z.object({ rank: n, team: z.object({ code: z.string().nullish(), name: z.string(), logo: z.string().nullish() }), played: n, goalDifference: n, points: n })),
 });
 
 const KIND: Record<string, MatchEvent["kind"] | undefined> = {
@@ -76,12 +77,19 @@ export type MatchBundle = {
 const lineup = (l: z.infer<typeof LineupSide>): Lineup | undefined =>
   l?.formation && l.startingXI.length ? { formation: l.formation, players: l.startingXI.map((p) => ({ number: p.number ?? 0, name: p.name, pos: p.position ?? "" })) } : undefined;
 
-/** Rows within two places of either team: the table "around the match". */
-function around(rows: z.infer<typeof Standings>["rows"], codes: string[]): TableRow[] {
-  const at = rows.filter((r) => codes.includes((r.team.code ?? r.team.name.slice(0, 3)).toUpperCase())).map((r) => r.rank);
+/** The whole league table, crests and Persian names included. The page highlights the two teams playing. */
+function fullTable(rows: z.infer<typeof Standings>["rows"]): TableRow[] {
   return rows
-    .filter((r) => at.some((a) => Math.abs(a - r.rank) <= 2))
-    .map((r) => ({ pos: r.rank, code: (r.team.code ?? r.team.name.slice(0, 3)).toUpperCase(), played: r.played, gd: r.goalDifference, points: r.points }));
+    .toSorted((a, b) => a.rank - b.rank)
+    .map((r) => ({
+      pos: r.rank,
+      code: (r.team.code ?? r.team.name.slice(0, 3)).toUpperCase(),
+      name: faTeamName(r.team.name),
+      logo: r.team.logo ?? undefined,
+      played: r.played,
+      gd: r.goalDifference,
+      points: r.points,
+    }));
 }
 
 export function toMatchPage(b: MatchBundle, today: string): Match {
@@ -112,7 +120,7 @@ export function toMatchPage(b: MatchBundle, today: string): Match {
     stats: stats?.length ? stats : undefined,
     lineups: home && away ? { home, away } : undefined,
     h2h: b.h2h ? { won: b.h2h.homeTeamWins, drawn: b.h2h.draws, lost: b.h2h.awayTeamWins } : undefined,
-    table: b.standings ? around(b.standings.rows, [m.home.code, m.away.code]) : undefined,
+    table: b.standings ? fullTable(b.standings.rows) : undefined,
     preview,
   };
 }

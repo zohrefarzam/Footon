@@ -12,10 +12,12 @@ const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 const addDays = (key: string, d: number) => new Date(Date.parse(`${key}T00:00:00Z`) + d * 86_400_000).toISOString().slice(0, 10);
 
 /**
- * Every fixture for the given day offsets around `today` (the viewer's local
- * date key), plus whatever is live now, as `Match`es. Live is polled.
+ * Fixtures for the given day offsets around `today` (the viewer's local date
+ * key; one request per offset, with that day's `date`), plus whatever is live
+ * now (unless `live: false`), as `Match`es. Live is polled. Pass only the days you need: the Live tab
+ * adds a day when its tab is opened. `dayStates` says how each offset is doing.
  */
-export function useFixtureDays(today: string | null, offsets: number[]) {
+export function useFixtureDays(today: string | null, offsets: number[], { live: withLive = true }: { live?: boolean } = {}) {
   const days = useQueries({
     queries: offsets.map((o) => ({
       queryKey: ["football", "fixtures", today, o],
@@ -27,18 +29,19 @@ export function useFixtureDays(today: string | null, offsets: number[]) {
   const live = useQuery({
     queryKey: ["football", "live"],
     queryFn: () => getJson("football/fixtures/live", Fixtures),
-    enabled: !!today,
+    enabled: !!today && withLive,
     refetchInterval: 30_000,
   });
 
-  const loading = !today || days.some((d) => d.isPending) || live.isPending;
-  const error = days.length > 0 && days.every((d) => d.isError) && live.isError;
+  const loading = !today || days.some((d) => d.isPending) || (withLive && live.isPending);
+  const error = days.length > 0 && days.every((d) => d.isError) && (!withLive || live.isError);
   const byId = new Map<string, Match>();
   if (today) {
     // the live endpoint wins: it is fresher than the day lists
     for (const f of [...days.flatMap((d) => d.data ?? []), ...(live.data ?? [])]) byId.set(f.id, toMatch(f, today));
   }
-  return { matches: [...byId.values()], loading, error };
+  const dayStates = offsets.map((offset, i) => ({ offset, pending: days[i]?.isPending ?? true, error: days[i]?.isError ?? false }));
+  return { matches: [...byId.values()], loading, error, liveLoading: !today || (withLive && live.isPending), dayStates };
 }
 
 /** Optional pieces never fail the page: a 404 (no lineups yet, no table) just leaves that section out. */

@@ -11,6 +11,7 @@ import { dayLabel } from "@/lib/dates";
 import { competitions, type Match } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 import { BallSwitch } from "./ball-switch";
+import { PageLoader } from "./page-loader";
 import { LiveDot } from "./live";
 import { useDebounced } from "./favourite-clubs";
 import { MatchRow } from "./match-row";
@@ -82,7 +83,19 @@ function Groups({ list, empty }: { list: Match[]; empty: string }) {
  * (Yesterday • Today • Tomorrow • dates) and a Live pill that narrows everything
  * to what's on right now. No CTA: every row opens its match.
  */
-export function MatchDays({ matches, today }: { matches: Match[]; today?: string }) {
+export function MatchDays({
+  matches,
+  today,
+  onDayChange,
+  dayState,
+}: {
+  matches: Match[];
+  today?: string;
+  /** A day tab was opened: the backend screen loads that day's fixtures now. */
+  onDayChange?: (offset: number) => void;
+  /** Whether a day's fixtures are still coming or failed (the mock has all days at once). */
+  dayState?: (offset: number) => { pending: boolean; error: boolean } | undefined;
+}) {
   const [day, setDay] = useState("0");
   const [liveOnly, setLiveOnly] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
@@ -151,7 +164,14 @@ export function MatchDays({ matches, today }: { matches: Match[]; today?: string
           <Groups list={live} empty="الان بازی زنده‌ای نیست. «فقط زنده» را خاموش کن تا بازی‌های امروز را ببینی." />
         </div>
       ) : (
-        <Tabs value={day} onValueChange={setDay} className="flex flex-col gap-3">
+        <Tabs
+          value={day}
+          onValueChange={(v) => {
+            setDay(v);
+            onDayChange?.(Number(v));
+          }}
+          className="flex flex-col gap-3"
+        >
           <TabsList ref={listRef} aria-label="روز" className="scroll-smooth">
             {DAYS.map((d) => (
               <TabsTrigger key={d} value={String(d)}>
@@ -161,7 +181,13 @@ export function MatchDays({ matches, today }: { matches: Match[]; today?: string
           </TabsList>
           {DAYS.map((d) => (
             <TabsContent key={d} value={String(d)} className="flex flex-col gap-3">
-              <Groups list={matches.filter((m) => (m.dayOffset ?? 0) === d)} empty={d === 0 ? "امروز بازی‌ای نیست." : `${dayLabel(d, today)} بازی‌ای نیست.`} />
+              {dayState?.(d)?.pending ? (
+                <PageLoader className="min-h-48 pt-0" />
+              ) : dayState?.(d)?.error ? (
+                <p className="text-center text-sm text-muted-foreground">بازی‌های این روز را نتونستیم بیاریم. چند لحظهٔ دیگه دوباره بیا.</p>
+              ) : (
+                <Groups list={matches.filter((m) => (m.dayOffset ?? 0) === d)} empty={d === 0 ? "امروز بازی‌ای نیست." : `${dayLabel(d, today)} بازی‌ای نیست.`} />
+              )}
             </TabsContent>
           ))}
         </Tabs>

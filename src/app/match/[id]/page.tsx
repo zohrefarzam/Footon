@@ -161,13 +161,17 @@ export default async function MatchPage({ params }: PageProps<"/match/[id]">) {
   const preview = m.preview ? (
     <>
       <MatchInfo match={m} preview={m.preview} />
+      {m.h2h && <HeadToHead h2h={m.h2h} home={m.home.name} away={m.away.name} />}
       <TeamForm home={m.home} away={m.away} form={m.preview.form} />
       {m.preview.news && <MatchNews news={m.preview.news} />}
     </>
   ) : (
-    <p className="rounded-xl border border-dashed border-line-strong px-4 py-6 text-center text-sm text-muted-foreground">
-      اخبار تیم‌ها و اطلاعات بازی نزدیک شروع اینجا میاد.
-    </p>
+    <>
+      {m.h2h && <HeadToHead h2h={m.h2h} home={m.home.name} away={m.away.name} />}
+      <p className="rounded-xl border border-dashed border-line-strong px-4 py-6 text-center text-sm text-muted-foreground">
+        اخبار تیم‌ها و اطلاعات بازی نزدیک شروع اینجا میاد.
+      </p>
+    </>
   );
 
   const sections: MatchSection[] = [
@@ -198,7 +202,7 @@ export default async function MatchPage({ params }: PageProps<"/match/[id]">) {
     ...(m.table
       ? [{ value: "table", label: "جدول", content: <MatchTable rows={m.table} playing={[m.home.code, m.away.code]} competition={m.competition} /> }]
       : []),
-    ...(m.h2h ? [{ value: "h2h", label: "رودررو", content: <HeadToHead h2h={m.h2h} home={m.home.name} away={m.away.name} /> }] : []),
+    ...(m.h2h && done ? [{ value: "h2h", label: "رودررو", content: <HeadToHead h2h={m.h2h} home={m.home.name} away={m.away.name} /> }] : []),
   ];
 
   return (

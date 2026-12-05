@@ -65,7 +65,7 @@ export type Match = {
   lineups?: { home: Lineup; away: Lineup };
   /** Last meetings, from the home side's view. */
   h2h?: { won: number; drawn: number; lost: number };
-  /** League table rows around both teams. */
+  /** The league table (the backend sends all of it; the mock only the rows around both teams). */
   table?: TableRow[];
   /** Pre-match facts for the Preview tab. */
   preview?: MatchPreview;
@@ -96,7 +96,7 @@ export type Market = {
 
 export type Player = { number: number; name: string; pos: string };
 export type Lineup = { formation: string; players: Player[] };
-export type TableRow = { pos: number; code: string; played: number; gd: number; points: number };
+export type TableRow = { pos: number; code: string; /** Persian name and crest, when the backend has them. */ name?: string; logo?: string; played: number; gd: number; points: number };
 
 /** Your coins right now. Points live on the profile; they never mix. */
 export const wallet = { coins: 6450 };

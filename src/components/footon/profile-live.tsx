@@ -8,7 +8,7 @@ import { FavouriteClubs } from "@/components/footon/favourite-clubs";
 import { ProfileView } from "@/components/footon/profile-view";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLeaderboard } from "@/lib/leaderboard/api";
-import { useClubSearch, useClubs, useFormStats, useSaveClubs } from "@/lib/profile/api";
+import { useClubSearch, useClubs, useCurrentUser, useFormStats, useSaveClubs } from "@/lib/profile/api";
 
 function LiveClubs() {
   const { data, isPending, isError } = useClubs();
@@ -24,6 +24,7 @@ function LiveClubs() {
 export function ProfileLive() {
   const board = useLeaderboard();
   const form = useFormStats();
+  const me = useCurrentUser();
 
   if (!board.data || !form.data)
     return (
@@ -44,6 +45,8 @@ export function ProfileLive() {
       card={{ name: d.name, points: you?.points ?? 0, pointsLabel: "امتیاز این هفته", rank: you?.rank, size: d.size, week: d.week, promote: d.promote, relegate: d.relegate }}
       form={form.data}
       clubs={<LiveClubs />}
+      // the log-out pill must be there even while (or if) the name does not load
+      account={me.data ?? { name: "بازیکن", initial: "ب" }}
     />
   );
 }

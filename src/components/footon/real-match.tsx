@@ -122,22 +122,22 @@ export function RealMatch({ id }: { id: string }) {
       : []),
     ...(m.stats ? [{ value: "stats", label: "آمار", content: <MatchStats stats={m.stats} home={m.home.name} away={m.away.name} /> }] : []),
     ...(m.lineups ? [{ value: "lineups", label: "ترکیب", content: <MatchLineups home={m.home} away={m.away} lineups={m.lineups} events={m.events} /> }] : []),
-    ...(m.preview
+    ...(m.preview || m.h2h
       ? [
           {
             value: "preview",
             label: "پیش از بازی",
             content: (
               <>
-                {m.preview.venue.name && <MatchInfo match={m} preview={m.preview} />}
-                {(m.preview.form.home.length > 0 || m.preview.form.away.length > 0) && <TeamForm home={m.home} away={m.away} form={m.preview.form} />}
+                {m.preview?.venue.name && <MatchInfo match={m} preview={m.preview} />}
+                {m.h2h && <HeadToHead h2h={m.h2h} home={m.home.name} away={m.away.name} />}
+                {m.preview && (m.preview.form.home.length > 0 || m.preview.form.away.length > 0) && <TeamForm home={m.home} away={m.away} form={m.preview.form} />}
               </>
             ),
           },
         ]
       : []),
     ...(m.table?.length ? [{ value: "table", label: "جدول", content: <MatchTable rows={m.table} playing={[m.home.code, m.away.code]} competition={m.competition} /> }] : []),
-    ...(m.h2h ? [{ value: "h2h", label: "رودررو", content: <HeadToHead h2h={m.h2h} home={m.home.name} away={m.away.name} /> }] : []),
   ];
 
   return (

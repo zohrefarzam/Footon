@@ -1,9 +1,10 @@
+import { TeamCrest } from "@/components/footon/team-crest";
 import { Card } from "@/components/ui/card";
 import type { TableRow } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 import { formatNumber, formatSigned } from "@/lib/format";
 
-/** League table rows around this match. The two teams playing are raised, not coloured. */
+/** The league table. The two teams playing are raised on `surface-3` with full-strength text and a «این بازی» label for screen readers (neutral: lime means "you", not "this fixture"). */
 export function MatchTable({ rows, playing, competition }: { rows: TableRow[]; playing: string[]; competition: string }) {
   return (
     <Card className="overflow-hidden">
@@ -32,16 +33,20 @@ export function MatchTable({ rows, playing, competition }: { rows: TableRow[]; p
           {rows.map((r) => {
             const on = playing.includes(r.code);
             return (
-              <tr key={r.code} className={cn("border-t border-line", on && "bg-surface-2")}>
-                <td className="py-2.5 ps-4 font-display text-base font-bold text-muted-foreground">{formatNumber(r.pos)}</td>
-                <th scope="row" className={cn("py-2.5 text-start font-display text-base tracking-wide", on ? "font-bold" : "font-semibold")}>
-                  {r.code}
+              <tr key={r.code} aria-current={on ? "true" : undefined} className={cn("border-t border-line", on && "bg-surface-3")}>
+                <td className={cn("py-2 ps-4 font-display text-base font-bold", on ? "text-foreground" : "text-muted-foreground")}>{formatNumber(r.pos)}</td>
+                <th scope="row" className={cn("py-2 text-start", on ? "font-bold text-foreground" : "font-semibold text-foreground/90")}>
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <TeamCrest code={r.code} logo={r.logo} size="sm" className="size-6 text-[9px]" />
+                    <span className="truncate text-[14px]">{r.name ?? r.code}</span>
+                    {on && <span className="sr-only">(این بازی)</span>}
+                  </span>
                 </th>
-                <td className="py-2.5 text-end font-display text-base text-muted-foreground tabular-nums">{formatNumber(r.played)}</td>
-                <td className="py-2.5 text-end font-display text-base text-muted-foreground tabular-nums">
+                <td className="py-2 text-end font-display text-base text-muted-foreground tabular-nums">{formatNumber(r.played)}</td>
+                <td className="py-2 text-end font-display text-base text-muted-foreground tabular-nums">
                   {formatSigned(r.gd)}
                 </td>
-                <td className="py-2.5 pe-4 text-end font-display text-base font-bold tabular-nums">{formatNumber(r.points)}</td>
+                <td className="py-2 pe-4 text-end font-display text-base font-bold tabular-nums">{formatNumber(r.points)}</td>
               </tr>
             );
           })}

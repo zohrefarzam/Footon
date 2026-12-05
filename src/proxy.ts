@@ -13,7 +13,8 @@ const BACKEND_ON = !!process.env.NEXT_PUBLIC_GAMIFICATION_API;
  * Admin: every `/admin` page needs the admin cookie (the backend admin token, set by `/api/admin/session`), else `/admin/login`.
  * First run: send new players to the splash + onboarding.
  * `/welcome` sets `luckyfan_onboarded` when they claim coins or skip.
- * With a backend configured, signed-out players go to `/login` first, then on to onboarding.
+ * With a backend configured, signed-out players go to `/login` first, then on to onboarding,
+ * then back to where they were headed (an invite link keeps its path in `?next=`).
  */
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -60,8 +61,12 @@ export async function proxy(request: NextRequest) {
   };
   if (cleared) return withCookies(toLogin());
 
-  if (pathname === "/" && !request.cookies.has("luckyfan_onboarded")) {
-    return withCookies(NextResponse.redirect(new URL("/welcome", request.url)));
+  // first run: onboarding comes before anything else once there is an account (so an invite link
+  // goes login → onboarding → the invite); `/welcome` itself is the one page that stays reachable
+  if (!request.cookies.has("luckyfan_onboarded") && pathname !== "/welcome" && (pathname === "/" || BACKEND_ON)) {
+    const welcome = new URL("/welcome", request.url);
+    if (pathname !== "/") welcome.searchParams.set("next", pathname + request.nextUrl.search);
+    return withCookies(NextResponse.redirect(welcome));
   }
   return withCookies(writes.length ? NextResponse.next({ request: { headers: request.headers } }) : NextResponse.next());
 }

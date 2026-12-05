@@ -6,7 +6,7 @@ import type { FormResult, Match, MatchPreview, Team } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 import { TeamCrest } from "./team-crest";
 import { formatNumber } from "@/lib/format";
-import { HostMark } from "./host-mark";
+import { HostPin } from "./host-mark";
 
 const icon = "size-[18px] shrink-0 text-muted-foreground";
 
@@ -79,16 +79,28 @@ const formLetter: Record<FormResult, string> = { W: "ب", D: "م", L: "ش" };
 export function TeamForm({ home, away, form }: { home: Team; away: Team; form: MatchPreview["form"] }) {
   return (
     <Card className="overflow-hidden">
-      <p className="px-4 pt-3.5 pb-1 text-[13px] font-medium text-muted-foreground">وضعیت، پنج بازی اخیر</p>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-4 pt-3.5 pb-1">
+        <p className="text-[13px] font-medium text-muted-foreground">وضعیت، پنج بازی اخیر</p>
+        {/* the letters are shorthand: say what they mean once, and which end is newest */}
+        <p className="text-xs text-muted-foreground" aria-hidden="true">
+          ب برد • م مساوی • ش باخت
+        </p>
+      </div>
       {([
         [home, form.home],
         [away, form.away],
       ] as const).map(([t, results], i) => (
         <CardRow key={t.code} className="py-3">
-          <TeamCrest code={t.code} colors={t.colors} logo={t.logo} size="xs" />
-          <span className="min-w-0 truncate text-[15px] font-semibold">{t.name}</span>
-          <HostMark side={i === 0 ? "home" : "away"} className="me-auto" />
-          <ol className="flex gap-1" aria-label={`وضعیت ${t.name}، از قدیمی به جدید: ${results.map((r) => formLabel[r]).join("، ")}`}>
+          {/* the host mark rides on the crest so the name keeps the row's width */}
+          <span className="relative shrink-0">
+            <TeamCrest code={t.code} colors={t.colors} logo={t.logo} size="sm" />
+            <HostPin side={i === 0 ? "home" : "away"} />
+          </span>
+          <span className="line-clamp-2 min-w-0 flex-1 text-[15px] leading-snug font-semibold">
+            {t.name}
+            <span className="sr-only"> ({i === 0 ? "میزبان" : "میهمان"})</span>
+          </span>
+          <ol className="flex shrink-0 gap-1" aria-label={`وضعیت ${t.name}، از قدیمی به جدید: ${results.map((r) => formLabel[r]).join("، ")}`}>
             {results.map((r, i) => (
               <li
                 key={i}

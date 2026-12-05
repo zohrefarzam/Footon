@@ -37,9 +37,6 @@ export function MatchInfo({ match: m, preview: p }: { match: Match; preview: Mat
         <p className="text-[13px] text-muted-foreground">
           ظرفیت <span className="ms-1 font-display text-[15px] font-bold text-foreground">{formatNumber(p.venue.capacity)}</span>
         </p>
-        <p className="text-[13px] text-muted-foreground">
-          زمین <span className="ms-1 text-sm font-semibold text-foreground">{p.venue.surface}</span>
-        </p>
       </CardRow>
       <CardRow>
         <CloudSun className={icon} aria-hidden="true" />

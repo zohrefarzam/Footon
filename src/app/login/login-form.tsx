@@ -1,14 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { LoginHero } from "@/components/footon/login-hero";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { toLatinDigits } from "@/lib/format";
+import { formatNumber, toLatinDigits } from "@/lib/format";
 import { cn } from "@/lib/utils";
+
+const RESEND_SECONDS = 60;
 
 async function post(action: "otp" | "verify", body: object) {
   try {
@@ -34,6 +36,22 @@ export function LoginForm() {
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // seconds until the code can be asked for again
+  const [wait, setWait] = useState(0);
+
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
+
+  const resend = async () => {
+    setBusy(true);
+    setError(null);
+    if (await post("otp", { phoneNumber: toLatinDigits(phone).trim() })) setWait(RESEND_SECONDS);
+    else setError("کد ارسال نشد. دوباره امتحان کن.");
+    setBusy(false);
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,7 +59,10 @@ export function LoginForm() {
     setError(null);
     const phoneNumber = toLatinDigits(phone).trim();
     if (!sent) {
-      if (await post("otp", { phoneNumber })) setSent(true);
+      if (await post("otp", { phoneNumber })) {
+        setSent(true);
+        setWait(RESEND_SECONDS);
+      }
       else setError("کد ارسال نشد. شماره را چک کن و دوباره امتحان کن.");
     } else if (await post("verify", { phoneNumber, code: toLatinDigits(code).trim() })) {
       router.replace(after);
@@ -111,9 +132,14 @@ export function LoginForm() {
             required
             autoFocus
           />
-          <Button type="button" variant="ghost" size="sm" className="self-start" disabled={busy} onClick={() => { setSent(false); setCode(""); setError(null); }}>
-            شماره را عوض کن
-          </Button>
+          <div className="flex items-center justify-between gap-2">
+            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => { setSent(false); setCode(""); setError(null); setWait(0); }}>
+              شماره را عوض کن
+            </Button>
+            <Button type="button" variant="ghost" size="sm" disabled={busy || wait > 0} onClick={resend}>
+              {wait > 0 ? `ارسال دوباره کد تا ${formatNumber(wait)} ثانیه دیگه` : "ارسال دوباره کد"}
+            </Button>
+          </div>
         </div>
       )}
 

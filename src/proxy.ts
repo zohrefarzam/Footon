@@ -3,6 +3,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { ADMIN_COOKIE } from "@/lib/server/admin-cookie";
 import { ACCESS, ACCESS_EXP, REFRESH, needsRefresh, refreshIn, type CookieJar } from "@/lib/server/session";
 
+/** Link-preview crawlers (Telegram, WhatsApp, X, Facebook, Slack...) have no session: let them read an invite page's tags. */
+const PREVIEW_BOT = /TelegramBot|WhatsApp|facebookexternalhit|Twitterbot|Slackbot|Discordbot|LinkedInBot/i;
+
 /** With a backend configured, every app screen needs a session (the refresh cookie set by `/api/auth/verify`). */
 const BACKEND_ON = !!process.env.NEXT_PUBLIC_GAMIFICATION_API;
 
@@ -22,6 +25,7 @@ export async function proxy(request: NextRequest) {
     if (pathname !== "/admin") login.searchParams.set("next", pathname);
     return NextResponse.redirect(login);
   }
+  if (pathname.startsWith("/join/") && PREVIEW_BOT.test(request.headers.get("user-agent") ?? "")) return NextResponse.next();
   const toLogin = () => {
     const login = new URL("/login", request.url);
     // an invite link (or any deep link) comes back after login

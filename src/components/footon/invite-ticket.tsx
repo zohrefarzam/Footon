@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 export type TicketData = {
   name: string;
   code: string;
-  /** The invite link without the scheme, e.g. `t.me/luckyfan_bot?start=sun9k`. */
+  /** The invite link without the scheme, e.g. `luckyfan.app/join/sun9k`. */
   link: string;
   /** The match, home first: «لیورپول - منچسترسیتی • ۲۱:۰۰». */
   match: string;
@@ -39,16 +39,14 @@ export function InviteTicket({ t, created = false, className }: { t: TicketData;
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
 
-  /** The ticket as a PNG (where Web Share takes files) + the bot link, through the Telegram share chain. */
+  /** The invite link through the share sheet; Telegram turns the link into the branded banner preview. */
   const share = async () => {
     if (busy) return;
     setBusy(true);
     try {
-      const file = await renderInviteTicket(t).catch(() => null);
       const method = await shareToTelegram({
         text: `بیا توی لیگ «${t.name || "لیگ تو"}» تا ببینیم کی بهتر پیش‌بینی می‌کنه. ${t.match} • ورودی ${fmt(t.entry)} سکه`,
         url: `https://${t.link}`,
-        ...(file ? { file } : {}),
       });
       if (method) {
         setSent(true);

@@ -43,7 +43,7 @@ export function RealChallenge({ id }: { id: string }) {
   if (isError)
     return (
       <AppShell dock={false}>
-        <BackButton href="/challenges" />
+        <BackButton href="/challenges" direct />
         <p className="text-center text-sm text-muted-foreground">این چالش را پیدا نکردیم یا الان نمی‌تونیم بیاریمش.</p>
       </AppShell>
     );
@@ -59,7 +59,7 @@ export function RealChallenge({ id }: { id: string }) {
   const inLeague = c.status === "joined" || c.status === "finished";
   const pool = poolLine(c.entry, c.members.length + (c.status === "invited" ? 1 : 0));
 
-  const predict = <RealPredict m={m} />;
+  const predict = <RealPredict m={m} inChallenge />;
   const predictTab =
     c.status === "invited" && c.from ? (
       <ChallengeGate
@@ -109,7 +109,7 @@ export function RealChallenge({ id }: { id: string }) {
   return (
     <AppShell dock={false} className="gap-0 pt-0">
       <MatchCentre
-        back={<BackButton href="/challenges" />}
+        back={<BackButton href="/challenges" direct />}
         title={c.name}
         compactScore={<CompactScore match={m} />}
         scoreboard={<MatchScoreboard match={m} />}

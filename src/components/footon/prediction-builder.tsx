@@ -2,20 +2,19 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, ChevronDown, CircleDot, Flag, Goal, Lock, Pencil, Swords, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, CircleDot, Flag, Goal, Lock, Pencil, Swords, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PREDICTION_MIN_STAKE, STAKE_STEPS, formatCoins, marketPayout, payout, POINTS_PER_RIGHT_CALL } from "@/lib/economy";
 import type { ChallengeRules, Team } from "@/lib/mock-data";
 import {
   PREDICTION_LABELS,
   PREDICTION_TYPES,
-  parseScore,
   pickLabel,
   predictionOptions,
   predictionSummary,
-  scorePick,
   type Prediction,
   type PredictionType,
 } from "@/lib/predictions";
@@ -26,7 +25,7 @@ import { cn } from "@/lib/utils";
 import { BoostBadge } from "./boost-badge";
 import { Coin, CoinAmount } from "./coin";
 import { Football } from "./football";
-import { ScorePicker } from "./score-picker";
+import { ScoreBoard } from "./score-board";
 import { formatNumber, formatSigned, formatTimes, toLatinDigits } from "@/lib/format";
 
 /** The markets behind the "More" disclosure: everything but the score and the result. */
@@ -122,13 +121,7 @@ export function PredictionBuilder({ match: m, teams, initial = [], rules, balanc
   };
   const update = (id: string, patch: Partial<Prediction>) => setItems((xs) => xs.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   const scoreItem = items.find((p) => p.type === "score");
-  const setScore = ([h, a]: [number, number]) => {
-    if (scoreItem) update(scoreItem.id, { pick: scorePick(h, a) });
-    else {
-      setItems((xs) => [{ id: `new-${seq}`, type: "score", pick: scorePick(h, a), stake: minFor("score") }, ...xs]);
-      setSeq((n) => n + 1);
-    }
-  };
+  const [slipOpen, setSlipOpen] = useState(false);
   const resultItem = items.find((p) => p.type === "result");
   /** Picks an answer for a market; tapping your current answer again takes the market off the slip. */
   const choose = (t: PredictionType, pick: string) => {
@@ -201,7 +194,7 @@ export function PredictionBuilder({ match: m, teams, initial = [], rules, balanc
     const label = PREDICTION_LABELS[p.type];
     const min = minFor(p.type);
     return (
-      <div className="animate-in-up flex flex-wrap items-center gap-x-2 gap-y-2 border-t border-line pt-3">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
         {fixed ? (
           <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
             مبلغ <CoinAmount value={fixed} className="text-[15px]" />
@@ -259,6 +252,62 @@ export function PredictionBuilder({ match: m, teams, initial = [], rules, balanc
   const overCap = rules?.cap ? total - rules.cap : 0;
   const short = total - balance;
 
+
+  const totals = (
+    <p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
+      <span className="flex items-center gap-1.5">
+        اگه همه درست دربیان <CoinAmount value={wins} className="text-[15px]" />
+        {xp > 0 && (
+          <>
+            • <span className="font-display text-sm font-bold text-foreground">{formatSigned(xp)}</span> {markets ? "XP" : "امتیاز"}
+          </>
+        )}
+      </span>
+      <span>
+        موجودی {formatCoins(balance)}
+        {rules?.cap ? ` • سقف ${formatCoins(rules.cap)}` : ""}
+      </span>
+    </p>
+  );
+  const cta = (
+    <>
+      {overCap > 0 ? (
+        <Button size="lg" disabled>
+          {formatCoins(overCap)} سکه از سقف بیشتره
+        </Button>
+      ) : short > 0 ? (
+        <Button size="lg" disabled>
+          {formatCoins(short)} سکه کم داری
+        </Button>
+      ) : (
+        <Button
+          size="lg"
+          disabled={lowStake}
+          onClick={() => {
+            setSlipOpen(false);
+            void lockIn();
+          }}
+          className="justify-between ps-5 pe-4"
+        >
+          <span>ثبت {formatNumber(items.length)} پیش‌بینی</span>
+          <span className="flex items-center gap-1 font-display text-base font-bold">
+            {formatCoins(total)}
+            <Coin className="size-4 text-[8px]" />
+            <span className="sr-only">سکه</span>
+          </span>
+        </Button>
+      )}
+      {short > 0 && (
+        <p className="text-center text-xs text-muted-foreground">
+          با جایزه‌های جدول رایگان و مأموریت‌ها سکه‌ات دوباره پر میشه.{" "}
+          <Link href="/wallet" className="font-semibold text-foreground underline underline-offset-3">
+            راه‌های گرفتن سکه
+          </Link>
+        </p>
+      )}
+    </>
+  );
+
   return (
     <section aria-labelledby={`pred-${m.id}`} className="flex flex-col gap-2.5">
       <div className="flex items-baseline justify-between gap-3">
@@ -310,9 +359,7 @@ export function PredictionBuilder({ match: m, teams, initial = [], rules, balanc
       )}
 
       {editing && offered("score") && (
-        <ScorePicker home={sides.home} away={sides.away} value={scoreItem ? parseScore(scoreItem.pick) : undefined} onChange={setScore} quote={scoreItem && quote(scoreItem)}>
-          {scoreItem && stakeRow(scoreItem)}
-        </ScorePicker>
+        <ScoreBoard home={sides.home} away={sides.away} options={markets?.options.score} value={scoreItem?.pick} onPick={(pick) => choose("score", pick)} />
       )}
 
       {/* result: the 1 / X / 2 answer itself; one tap picks it, a second tap drops it */}
@@ -325,7 +372,6 @@ export function PredictionBuilder({ match: m, teams, initial = [], rules, balanc
             <span className="text-xs text-muted-foreground">{resultItem ? "دوباره بزنی، برمی‌داره" : "یکی را بزن"}</span>
           </div>
           {optionRow("result", `result-${m.id}`, "min-h-14")}
-          {resultItem && stakeRow(resultItem)}
         </section>
       )}
 
@@ -354,7 +400,6 @@ export function PredictionBuilder({ match: m, teams, initial = [], rules, balanc
                     {PREDICTION_LABELS[t]}
                   </span>
                   {optionRow(t, `m-${t}-${m.id}`)}
-                  {item && stakeRow(item)}
                 </li>
               );
             })}
@@ -405,51 +450,26 @@ export function PredictionBuilder({ match: m, teams, initial = [], rules, balanc
         aria-live="polite"
         className={cn("flex flex-col gap-2.5", editing && items.length > 0 && "sticky bottom-0 z-10 -mx-5 border-t border-line-strong bg-background px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]")}
       >
-        {open && items.length > 0 && (
-          <p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            <span className="flex items-center gap-1.5">
-              اگه همه درست دربیان <CoinAmount value={wins} className="text-[15px]" />
-              {xp > 0 && (
-                <>
-                  • <span className="font-display text-sm font-bold text-foreground">{formatSigned(xp)}</span> {markets ? "XP" : "امتیاز"}
-                </>
-              )}
-            </span>
-            <span>
-              موجودی {formatCoins(balance)}
-              {rules?.cap ? ` • سقف ${formatCoins(rules.cap)}` : ""}
-            </span>
-          </p>
-        )}
-
+        {open && locked && items.length > 0 && totals}
         {editing && items.length > 0 && (
           <>
-            {overCap > 0 ? (
-              <Button size="lg" disabled>
-                {formatCoins(overCap)} سکه از سقف بیشتره
-              </Button>
-            ) : short > 0 ? (
-              <Button size="lg" disabled>
-                {formatCoins(short)} سکه کم داری
-              </Button>
-            ) : (
-              <Button size="lg" disabled={lowStake} onClick={lockIn} className="justify-between ps-5 pe-4">
-                <span>ثبت {formatNumber(items.length)} پیش‌بینی</span>
-                <span className="flex items-center gap-1 font-display text-base font-bold">
-                  {formatCoins(total)}
-                  <Coin className="size-4 text-[8px]" />
-                  <span className="sr-only">سکه</span>
-                </span>
-              </Button>
-            )}
-            {short > 0 && (
-              <p className="text-center text-xs text-muted-foreground">
-                با جایزه‌های جدول رایگان و مأموریت‌ها سکه‌ات دوباره پر میشه.{" "}
-                <Link href="/wallet" className="font-semibold text-foreground underline underline-offset-3">
-                  راه‌های گرفتن سکه
-                </Link>
-              </p>
-            )}
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => setSlipOpen(true)}
+              className="flex min-h-11 items-center gap-2.5 rounded-md text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
+            >
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-3 font-display text-sm font-bold">{formatNumber(items.length)}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13px] font-semibold">برگهٔ پیش‌بینی</span>
+                <span className="block truncate text-xs text-muted-foreground">مبلغ هر کدوم را اینجا عوض کن</span>
+              </span>
+              <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                برد <CoinAmount value={wins} className="text-[15px]" />
+              </span>
+              <ChevronUp className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            </button>
+            {cta}
           </>
         )}
 
@@ -481,6 +501,35 @@ export function PredictionBuilder({ match: m, teams, initial = [], rules, balanc
           </Button>
         )}
       </div>
+
+      {/* the slip: every pick with its stake, and the same one action */}
+      <Dialog open={slipOpen && editing && items.length > 0} onOpenChange={setSlipOpen}>
+        <DialogContent>
+          <DialogHeader className="pe-10">
+            <DialogTitle>برگهٔ پیش‌بینی</DialogTitle>
+            <DialogDescription>برای هر پیش‌بینی چقدر سکه می‌ذاری؟</DialogDescription>
+          </DialogHeader>
+          <Card className="overflow-hidden">
+            <ul>
+              {items.map((p) => {
+                const q = quote(p);
+                return (
+                  <li key={p.id} className="flex flex-col gap-2.5 px-4 py-3.5 [&+&]:border-t [&+&]:border-line">
+                    <div className="flex items-center gap-2.5">
+                      <TypeIcon type={p.type} className="text-muted-foreground" />
+                      <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{predictionSummary(p, m.home, m.away)}</span>
+                      {q && <span className="font-display text-sm font-bold text-live">{formatTimes(q.multiplier)}</span>}
+                    </div>
+                    {stakeRow(p)}
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
+          {totals}
+          {cta}
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

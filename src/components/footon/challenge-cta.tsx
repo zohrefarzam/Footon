@@ -4,7 +4,7 @@ import { Swords } from "lucide-react";
 import { LockedFeatureGate } from "@/components/footon/gamification/locked-feature-gate";
 import { Button } from "@/components/ui/button";
 
-/** On a big (2x) match's own page: start a league on this match. Secondary, because Lock in is the page's one lime action. */
+/** On an upcoming match's own page: start a league on this match. Secondary, because Lock in is the page's one lime action. */
 export function ChallengeCta({ matchId }: { matchId: string }) {
   return (
     <LockedFeatureGate feature="createLeague" title="چالش تازه" variant="button" size="sm">

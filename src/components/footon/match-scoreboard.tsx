@@ -45,7 +45,7 @@ export function MatchScoreboard({ match: m }: { match: Match }) {
             <div key={side} className={cn("flex flex-col items-center gap-1.5 text-center", i === 1 && "col-start-3 row-start-1")}>
               <TeamCrest code={t.code} colors={t.colors} logo={t.logo} size="xl" />
               <HostMark side={side} label />
-              <span className="flex items-center gap-1.5 text-sm font-bold">
+              <span className="flex items-center gap-1.5 text-[13px] leading-snug font-semibold">
                 {t.name}
                 {reds
                   .filter((e) => e.side === side)

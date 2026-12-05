@@ -37,7 +37,19 @@ const yekanBakh = localFont({
   ],
 });
 
+/**
+ * The app's public address, the base for link-preview images (Telegram needs a full https URL it can fetch).
+ * NEXT_PUBLIC_SITE_URL wins; on Vercel the project's own address is used, so it works without any setting.
+ */
+function siteUrl() {
+  const set = process.env.NEXT_PUBLIC_SITE_URL;
+  if (set) return set.startsWith("http") ? set : `https://${set}`;
+  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL ?? process.env.VERCEL_URL;
+  return vercel ? `https://${vercel}` : "http://localhost:3000";
+}
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl()),
   title: "لاکی فن: بازی را زنده با دوستات پیش‌بینی کن",
   description: "فوتبال رو زنده با دوستات پیش‌بینی کن. رایگانه.",
 };

@@ -98,8 +98,11 @@ export function LeagueChat({
   const askRef = useRef<HTMLInputElement>(null);
   const all = live ? chat.messages.map((m) => ({ kind: "msg" as const, ...m })) : items;
 
+  // follow the thread only when a message arrives, never on opening the tab (that threw the page to the bottom)
+  const shown = useRef<number | null>(null);
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "nearest" });
+    if (shown.current !== null && all.length > shown.current) endRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    shown.current = all.length;
   }, [all.length]);
   useEffect(() => {
     if (asking) askRef.current?.focus();

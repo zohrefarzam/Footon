@@ -21,7 +21,7 @@ import { toMatchPage } from "@/lib/football/match";
 import { useMatchBundle } from "@/lib/football/queries";
 import { useProgress } from "@/lib/gamification/queries";
 import Link from "next/link";
-import { useChallenges } from "@/lib/slips/challenges";
+import { useChallengeTakesMatch, useMyChallengeOn } from "@/lib/slips/challenges";
 import { useMarkets, useSaveSlip, useSlip } from "@/lib/slips/api";
 import type { Match } from "@/lib/mock-data";
 
@@ -54,12 +54,16 @@ export function RealPredict({ m, inChallenge = false }: { m: Match; inChallenge?
   const big = (markets.data?.boost ?? 1) > 1;
   const balance = useProgress().data?.coins.free ?? 0;
   const kickedOff = useKickedOff(m.kickoffAt);
-  // you made a challenge on this match: your calls go there, not in a separate slip
-  const mine = useChallenges(m.today ?? null).all.find((c) => c.matchId === m.id && c.mine && c.status === "joined");
+  // you made a challenge on this match: your calls go there, not in a separate slip (on the challenge's own page they go right here)
+  const own = useMyChallengeOn(m.id);
+  const mine = inChallenge ? undefined : own.challenge;
+  const takesMatch = useChallengeTakesMatch();
+  // the screen can be stale: ask the server again at the moment of locking in
+  const lockIn = async (items: Parameters<typeof save>[0]) => (inChallenge || !(await takesMatch(m.id)) ? save(items) : false);
 
   const before = m.status === "upcoming" && !kickedOff;
   const inPlay = m.status === "live" || (m.status === "upcoming" && kickedOff);
-  if ((slip.isPending || markets.isPending) && before) return <PageLoader />;
+  if ((slip.isPending || markets.isPending || (own.pending && !inChallenge)) && before) return <PageLoader />;
   const open = before && (slip.data?.editable ?? true) && (markets.data?.open ?? true);
   return (
     <>
@@ -86,7 +90,7 @@ export function RealPredict({ m, inChallenge = false }: { m: Match; inChallenge?
           teams={{ home: m.home, away: m.away }}
           initial={slip.data?.picks}
           balance={balance}
-          onLock={save}
+          onLock={lockIn}
           markets={markets.data}
         />
       )}

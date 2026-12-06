@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Check, ChevronRight, Pencil, X } from "lucide-react";
+import { Check, ChevronRight, Pencil, Swords, X } from "lucide-react";
 
 import { AppShell } from "@/components/footon/app-shell";
 import { BoostBadge } from "@/components/footon/boost-badge";
@@ -17,8 +17,17 @@ import { predictionSummary, type Prediction } from "@/lib/predictions";
 import { cn } from "@/lib/utils";
 import { formatNumber, formatSigned, matchup } from "@/lib/format";
 
-/** `started`: kicked off but not settled, so the picks are locked and waiting (no Edit). */
-export type CouponEntry = { match: Match; slip: Prediction[]; settled: boolean; started?: boolean };
+/**
+ * `started`: kicked off but not settled, so the picks are locked and waiting (no Edit).
+ * `challenge`: you made a challenge on this match; the entry is that challenge's (its picks are the slip).
+ */
+export type CouponEntry = {
+  match: Match;
+  slip: Prediction[];
+  settled: boolean;
+  started?: boolean;
+  challenge?: { id: string; name: string; players: number; finished: boolean };
+};
 
 function Coins({ value, className, coin = "size-3.5 text-[7px]" }: { value: number; className?: string; coin?: string }) {
   return (
@@ -34,7 +43,7 @@ function Coins({ value, className, coin = "size-3.5 text-[7px]" }: { value: numb
  * One match on the coupon: a header row (crests, match, when, Edit / open), then its picks as flat
  * rows aligned under the team name. No box per pick: the hairlines carry the grouping.
  */
-function Slip({ m, slip, settled = false, started: kicked = false }: { m: Match; slip: Prediction[]; settled?: boolean; started?: boolean }) {
+function Slip({ m, slip, settled = false, started: kicked = false, challenge }: { m: Match; slip: Prediction[]; settled?: boolean; started?: boolean; challenge?: CouponEntry["challenge"] }) {
   const boosted = !!m.boost;
   const when = `${m.day ?? "امروز"} ${m.kickoff ?? ""}`.trim();
   const title = matchup(m.home.name, m.away.name);
@@ -44,8 +53,8 @@ function Slip({ m, slip, settled = false, started: kicked = false }: { m: Match;
   return (
     <li className="[&+&]:border-t [&+&]:border-line">
       <Link
-        href={`/match/${m.id}`}
-        aria-label={`${title}، ${settled ? "بازی تمام شد، دیدن نتیجه" : started ? "بازی شروع شده، منتظر نتیجه" : `تا ${when} می‌تونی عوضشون کنی، ویرایش`}${boosted && !settled ? "، بردهاش ۲ برابره" : ""}`}
+        href={challenge ? `/challenges/${challenge.id}` : `/match/${m.id}`}
+        aria-label={`${title}${challenge ? `، چالش ${challenge.name}، ${formatNumber(challenge.players)} نفر` : ""}، ${settled ? "بازی تمام شد، دیدن نتیجه" : started ? "بازی شروع شده، منتظر نتیجه" : `تا ${when} می‌تونی عوضشون کنی، ویرایش`}${boosted && !settled ? "، بردهاش ۲ برابره" : ""}`}
         className="group flex items-center gap-3 px-4 pt-3.5 pb-2 outline-none transition-colors hover:bg-surface-hover focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/60"
       >
         <span className="flex shrink-0" aria-hidden="true">
@@ -78,6 +87,14 @@ function Slip({ m, slip, settled = false, started: kicked = false }: { m: Match;
               </>
             )}
           </span>
+          {challenge && (
+            <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+              <Swords className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">چالش «{challenge.name}»</span>
+              <span aria-hidden="true">•</span>
+              <span className="whitespace-nowrap">{challenge.players > 1 ? `${formatNumber(challenge.players)} نفر` : "منتظر دوستات"}</span>
+            </span>
+          )}
         </span>
         {settled || started ? (
           <ChevronRight className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden="true" />
@@ -89,6 +106,9 @@ function Slip({ m, slip, settled = false, started: kicked = false }: { m: Match;
         )}
       </Link>
 
+      {slip.length === 0 ? (
+        <p className="pb-3.5 ps-[78px] pe-4 text-xs text-muted-foreground">هنوز تو این چالش پیش‌بینی‌ای نذاشتی.</p>
+      ) : (
       <ul aria-label={`پیش‌بینی‌های ${title}`} className="pb-2">
         {slip.map((p) => {
           const right = p.result === "right";
@@ -144,6 +164,7 @@ function Slip({ m, slip, settled = false, started: kicked = false }: { m: Match;
           );
         })}
       </ul>
+      )}
     </li>
   );
 }
@@ -174,7 +195,7 @@ export function PredictionsBoard({ entries, summary }: { entries: CouponEntry[];
         <EmptyState title="هنوز پیش‌بینی‌ای نداری" body="یه بازی انتخاب کن و قبل از شروعش گل، کرنر یا کارت را پیش‌بینی کن." action={{ label: "دیدن بازی‌ها", href: "/live" }} />
       ) : (
         <>
-          {open.length > 0 && (
+          {pickCount > 0 && (
             // the one bold thing: what you can still win, in one sentence
             <section aria-label="خلاصهٔ پیش‌بینی‌های باز" className="flex items-end justify-between gap-3 border-b border-line pb-4">
               <p className="flex flex-col gap-1">
@@ -198,7 +219,7 @@ export function PredictionsBoard({ entries, summary }: { entries: CouponEntry[];
               <Card className="overflow-hidden">
                 <ul>
                   {open.map((e) => (
-                    <Slip key={e.match.id} m={e.match} slip={e.slip} started={e.started} />
+                    <Slip key={e.match.id} m={e.match} slip={e.slip} started={e.started} challenge={e.challenge} />
                   ))}
                 </ul>
               </Card>
@@ -220,7 +241,7 @@ export function PredictionsBoard({ entries, summary }: { entries: CouponEntry[];
               <Card className="overflow-hidden">
                 <ul>
                   {settled.map((e) => (
-                    <Slip key={e.match.id} m={e.match} slip={e.slip} settled />
+                    <Slip key={e.match.id} m={e.match} slip={e.slip} settled challenge={e.challenge} />
                   ))}
                 </ul>
               </Card>

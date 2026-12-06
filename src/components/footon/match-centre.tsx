@@ -36,7 +36,13 @@ export function MatchCentre({
   const boardRef = useRef<HTMLDivElement>(null);
   const tabsTopRef = useRef<HTMLDivElement>(null);
   const [compact, setCompact] = useState(false);
-  const [tab, setTab] = useState(defaultSection ?? sections[0]?.value);
+  // what the user picked (or the default); a pick that's no longer a section falls back to the first one
+  const [picked, setTab] = useState<string | undefined>(defaultSection);
+  const tab = sections.some((s) => s.value === picked) ? picked : sections[0]?.value;
+  const values = useRef<string[]>([]);
+  useEffect(() => {
+    values.current = sections.map((s) => s.value);
+  });
 
   useEffect(() => {
     const el = boardRef.current;
@@ -51,7 +57,7 @@ export function MatchCentre({
   useEffect(() => {
     const open = () => {
       const v = window.location.hash.slice(1);
-      if (sections.some((s) => s.value === v)) setTab(v);
+      if (values.current.includes(v)) setTab(v);
     };
     const raf = requestAnimationFrame(open);
     window.addEventListener("hashchange", open);
@@ -59,7 +65,7 @@ export function MatchCentre({
       cancelAnimationFrame(raf);
       window.removeEventListener("hashchange", open);
     };
-  }, [sections]);
+  }, []);
 
   const changeTab = (v: string) => {
     setTab(v);

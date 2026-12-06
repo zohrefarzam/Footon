@@ -8,7 +8,7 @@ import { Avatar, AvatarFallback, AvatarGroup } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { formatCoins } from "@/lib/economy";
-import { challengeHref, type ChallengeWithMatch } from "@/lib/challenges";
+import { challengeHref, sortChallenges, type ChallengeWithMatch } from "@/lib/challenges";
 import { YOU_INITIAL, type Challenge } from "@/lib/mock-data";
 import { cn, ordinal } from "@/lib/utils";
 import { BoostBadge } from "./boost-badge";
@@ -110,7 +110,9 @@ export function ChallengeRow({ c }: { c: ChallengeWithMatch }) {
 /** Made by me • Invited (each card carries its status tag) over one divided list. Every row opens the challenge's own page. */
 export function ChallengeList({ challenges }: { challenges: ChallengeWithMatch[] }) {
   const [seg, setSeg] = useState<Segment>("من ساختم");
-  const list = challenges.filter(inSegment[seg]);
+  // when the list opened: a match past kickoff reads as live even before the backend says so
+  const [now] = useState(() => Date.now());
+  const list = sortChallenges(challenges.filter(inSegment[seg]), now);
   return (
     <section aria-labelledby="my-challenges" className="flex flex-col gap-2.5">
       <SectionHeading id="my-challenges" title="چالش‌های من" />

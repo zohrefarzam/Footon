@@ -84,9 +84,34 @@ export const toInvite = (c: ChallengeWithMatch): InviteWithMatch => {
   return { ...inv, match: c.match };
 };
 
+const listQuery = { queryKey: ["challenges", "list"], queryFn: () => getJson("predictions/challenges", List) } as const;
+
+/** The challenge you made on this match that's still running (one match is either your own slip or a challenge, never both). */
+export const myOpenChallengeOn = (cards: readonly Card[], matchId: string) => cards.find((c) => c.mine && c.joined && c.status === "Open" && c.match.id === matchId);
+
+/** Your running challenge on a match, from the list already in the cache. `pending` until the list has loaded. */
+export function useMyChallengeOn(matchId: string) {
+  const list = useQuery(listQuery);
+  return { challenge: list.data ? myOpenChallengeOn(list.data, matchId) : undefined, pending: list.isPending };
+}
+
+/**
+ * Asks the server (not the cache) whether you have a running challenge on a match, right before a solo slip
+ * is saved, so a stale cache or another tab can't slip a second prediction past the screen. Resolves
+ * `true` when the match is taken, and also when the answer can't be had: unsure means don't save.
+ */
+export function useChallengeTakesMatch() {
+  const qc = useQueryClient();
+  return (matchId: string) =>
+    qc.fetchQuery({ ...listQuery, staleTime: 0 }).then(
+      (cards) => !!myOpenChallengeOn(cards, matchId),
+      () => true,
+    );
+}
+
 /** Every challenge you're part of or invited to, newest data first. `today` is the viewer's local date key. */
 export function useChallenges(today: string | null) {
-  const list = useQuery({ queryKey: ["challenges", "list"], queryFn: () => getJson("predictions/challenges", List), enabled: !!today });
+  const list = useQuery({ ...listQuery, enabled: !!today });
   const invites = useQuery({ queryKey: ["challenges", "invites"], queryFn: () => getJson("predictions/challenges/invites", Invites), enabled: !!today });
   const loading = !today || list.isPending || invites.isPending;
   const error = list.isError && invites.isError;

@@ -100,10 +100,14 @@ export function RealChallenge({ id }: { id: string }) {
     </>
   );
 
+  // until kickoff, the league tab is the challenge's control room (invite link, who's in): it comes first and opens first
+  const managing = c.status === "joined" && m.status === "upcoming";
+  const leagueSection: MatchSection = { value: "league", label: managing ? "مدیریت چالش" : "لیگ", content: league };
   const sections: MatchSection[] = [
+    ...(managing ? [leagueSection] : []),
     { value: "predict", label: "پیش‌بینی", content: predictTab },
     ...(inLeague ? [{ value: "chat", label: "چت", content: <RealChat card={data.card} closes={m.status === "upcoming" ? "شروع بازی" : "دقیقهٔ ۹۰"} /> }] : []),
-    { value: "league", label: "لیگ", content: league },
+    ...(managing ? [] : [leagueSection]),
   ];
 
   return (

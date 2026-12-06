@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+
+import { sortChallenges, type ChallengeWithMatch } from "@/lib/challenges";
+import { myOpenChallengeOn, toChallenge, type Card } from "./challenges";
+
+const card = (over: Partial<Card> = {}): Card => ({
+  id: "c1",
+  name: "Derby",
+  status: "Open",
+  entry: 500,
+  members: [{ userId: "u1", name: "Sara", initial: "S" }],
+  mine: true,
+  joined: true,
+  rules: { stake: "free" },
+  match: { id: "m1", homeTeam: { name: "Chelsea" }, awayTeam: { name: "Liverpool" }, status: "Scheduled", kickoffUtc: "2099-01-01T18:00:00Z" },
+  ...over,
+});
+
+describe("myOpenChallengeOn", () => {
+  it("takes the match you made a running challenge on", () => {
+    expect(myOpenChallengeOn([card()], "m1")?.id).toBe("c1");
+  });
+
+  it("leaves other matches alone", () => {
+    expect(myOpenChallengeOn([card()], "m2")).toBeUndefined();
+  });
+
+  it("ignores challenges made by someone else", () => {
+    expect(myOpenChallengeOn([card({ mine: false })], "m1")).toBeUndefined();
+  });
+
+  it("frees the match once the challenge is cancelled or settled", () => {
+    expect(myOpenChallengeOn([card({ status: "Cancelled" })], "m1")).toBeUndefined();
+    expect(myOpenChallengeOn([card({ status: "Settled" })], "m1")).toBeUndefined();
+  });
+});
+
+describe("toChallenge", () => {
+  it("reads a cancelled challenge as expired, even for its creator", () => {
+    expect(toChallenge(card({ status: "Cancelled" }), "2098-12-31").status).toBe("expired");
+  });
+
+  it("keeps a running challenge nobody has joined as joined for its creator", () => {
+    expect(toChallenge(card(), "2098-12-31")).toMatchObject({ status: "joined", mine: true });
+  });
+});
+
+describe("sortChallenges", () => {
+  const NOW = Date.parse("2099-01-01T12:00:00Z");
+  const row = (id: string, status: "joined" | "invited" | "finished" | "expired", kickoffAt: string, live = false) =>
+    ({ id, status, match: { status: live ? "live" : status === "finished" ? "finished" : "upcoming", kickoffAt } }) as unknown as ChallengeWithMatch;
+  const order = (l: ChallengeWithMatch[]) => sortChallenges(l, NOW).map((c) => c.id);
+
+  it("puts live first, then upcoming soonest-first, then finished, then expired", () => {
+    expect(
+      order([
+        row("expired", "expired", "2099-01-02T18:00:00Z"),
+        row("later", "joined", "2099-01-03T18:00:00Z"),
+        row("done", "finished", "2098-12-30T18:00:00Z"),
+        row("soon", "invited", "2099-01-01T18:00:00Z"),
+        row("live", "joined", "2099-01-01T10:00:00Z", true),
+      ]),
+    ).toEqual(["live", "soon", "later", "done", "expired"]);
+  });
+
+  it("treats a joined match past kickoff as live even if the backend still says upcoming", () => {
+    expect(order([row("soon", "joined", "2099-01-01T18:00:00Z"), row("started", "joined", "2099-01-01T11:30:00Z")])[0]).toBe("started");
+  });
+
+  it("lists the most recently finished first", () => {
+    expect(order([row("old", "finished", "2098-12-01T18:00:00Z"), row("new", "finished", "2098-12-30T18:00:00Z")])).toEqual(["new", "old"]);
+  });
+});

@@ -103,6 +103,7 @@ export function RealPredict({ m, inChallenge = false }: { m: Match; inChallenge?
 export function RealMatch({ id }: { id: string }) {
   const today = useSyncExternalStore(noop, () => dateKey(new Date()), () => null);
   const { data, isError } = useMatchBundle(id);
+  const hasPicks = (useSlip(id).data?.picks.length ?? 0) > 0;
 
   if (isError)
     return (
@@ -120,8 +121,9 @@ export function RealMatch({ id }: { id: string }) {
 
   const m = toMatchPage(data, today);
   const sections: MatchSection[] = [
-    { value: "predict", label: "پیش‌بینی", content: <RealPredict m={m} /> },
-    ...(m.events?.length || m.status !== "upcoming"
+    // a finished match with no picks of yours has nothing to predict or read back
+    ...(m.status !== "finished" || hasPicks ? [{ value: "predict", label: "پیش‌بینی", content: <RealPredict m={m} /> }] : []),
+    ...(m.events?.length
       ? [{ value: "facts", label: "رویدادها", content: <MatchFacts events={m.events ?? []} minute={m.minute ?? 90} home={m.home.name} away={m.away.name} finished={m.status === "finished"} /> }]
       : []),
     ...(m.stats ? [{ value: "stats", label: "آمار", content: <MatchStats stats={m.stats} home={m.home.name} away={m.away.name} /> }] : []),

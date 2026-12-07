@@ -26,6 +26,12 @@ export async function proxy(request: NextRequest) {
     if (pathname !== "/admin") login.searchParams.set("next", pathname);
     return NextResponse.redirect(login);
   }
+  if (pathname === "/login") {
+    if (!BACKEND_ON || !request.cookies.has(REFRESH)) return NextResponse.next();
+    // already signed in: back to where they were headed (same-site paths only)
+    const next = request.nextUrl.searchParams.get("next");
+    return NextResponse.redirect(new URL(next && /^\/(?![/\\])/.test(next) ? next : "/", request.url));
+  }
   if (pathname.startsWith("/join/") && PREVIEW_BOT.test(request.headers.get("user-agent") ?? "")) return NextResponse.next();
   const toLogin = () => {
     const login = new URL("/login", request.url);
@@ -72,6 +78,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // everything except the login/styleguide screens, the API door, Next internals and files (icons, fonts)
-  matcher: "/((?!api|_next|login|styleguide|.*\\..*).*)",
+  // everything except the styleguide screen, the API door, Next internals and files (icons, fonts)
+  matcher: "/((?!api|_next|styleguide|.*\\..*).*)",
 };

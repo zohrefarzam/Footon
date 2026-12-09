@@ -2,15 +2,23 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 
 import {
   AdminAccounts,
+  BoostResult,
+  MatchPage,
+  CompetitionPage,
+  AdminCompetition,
+  AdminShopItem,
+  ShopPage,
+  type ShopFields,
   AdminApiError,
   AdminMe,
   AuditPage,
   CreatedAdmin,
   PersianNameResult,
+  PopularityResult,
   TeamPage,
   UpdatedAdmin,
   adminFetch,
@@ -77,6 +85,145 @@ export function useSetPersianName() {
       );
       qc.invalidateQueries({ queryKey: ["admin", "teams"], refetchType: "none" });
     },
+  });
+}
+
+/** Scores seen this session (from saves), so reopening a team shows its last known score. */
+const popularityKey = (teamId: number) => ["admin", "team-popularity", teamId] as const;
+
+export function useKnownPopularity(teamId: number) {
+  const qc = useQueryClient();
+  return qc.getQueryData<number>(popularityKey(teamId)) ?? null;
+}
+
+export function useSetPopularity() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ teamId, popularityScore }: { teamId: number; popularityScore: number | null }) =>
+      adminFetch(`teams/${teamId}/popularity-score`, { method: "PUT", body: { popularityScore }, schema: PopularityResult }),
+    onSuccess: (res, { teamId }) => qc.setQueryData(popularityKey(teamId), res.newScore),
+  });
+}
+
+/**
+ * A team's logo for the matches table. A match only carries the team's name, so this looks the name up in the
+ * teams list (once per name, then cached) and keeps an exact match on the feed name or the Persian name.
+ */
+export function useTeamBadge(name: string) {
+  return useQuery({
+    queryKey: ["admin", "team-badge", name],
+    queryFn: async () => {
+      const res = await adminFetch(`teams${query({ search: name, limit: 5 })}`, { schema: TeamPage });
+      const key = name.trim().toLowerCase();
+      const hit = res.teams.find((t) => t.name.toLowerCase() === key || t.persianName?.toLowerCase() === key);
+      return hit ? { logo: hit.logo, code: hit.code } : null;
+    },
+    staleTime: 60 * 60_000,
+    retry: noRetryOnAuth,
+  });
+}
+
+// ---- competitions
+
+/** Competitions per page. */
+export const COMPETITIONS_PAGE_SIZE = 10;
+export type CompetitionFilter = { search: string; enabled: boolean | null; page: number };
+
+export function useAdminCompetitions(f: CompetitionFilter) {
+  const q = useQuery({
+    queryKey: ["admin", "competitions", f.search, f.enabled, f.page],
+    queryFn: () =>
+      adminFetch(`competitions${query({ search: f.search, enabled: f.enabled ?? undefined, page: f.page, pageSize: COMPETITIONS_PAGE_SIZE })}`, { schema: CompetitionPage }),
+    // keep the old rows on screen while the next page or search loads
+    placeholderData: keepPreviousData,
+    retry: noRetryOnAuth,
+  });
+  useSignOutOn401(q.error);
+  return q;
+}
+
+/** Both competition writes answer with the whole competition: patch it into every cached page. */
+function useCompetitionWrite<V>(call: (v: V) => Promise<AdminCompetition>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: call,
+    onSuccess: (c) => {
+      qc.setQueriesData<CompetitionPage>({ queryKey: ["admin", "competitions"] }, (data) => data && { ...data, items: data.items.map((x) => (x.id === c.id ? c : x)) });
+      qc.invalidateQueries({ queryKey: ["admin", "competitions"], refetchType: "none" });
+    },
+  });
+}
+
+export const useSetCompetitionName = () =>
+  useCompetitionWrite(({ id, persianName }: { id: number; persianName: string | null }) =>
+    adminFetch(`competitions/${id}/persian-name`, { method: "PUT", body: { persianName }, schema: AdminCompetition }),
+  );
+
+export const useConfigureCompetition = () =>
+  useCompetitionWrite(({ id, isEnabled, priority }: { id: number; isEnabled: boolean; priority: number }) =>
+    adminFetch(`competitions/${id}`, { method: "PUT", body: { isEnabled, priority }, schema: AdminCompetition }),
+  );
+
+// ---- matches
+
+export const MATCHES_PAGE_SIZE = 10;
+
+export function useAdminMatches(f: { search: string; page: number }) {
+  const q = useQuery({
+    queryKey: ["admin", "matches", f.search, f.page],
+    queryFn: () => adminFetch(`matches${query({ search: f.search, page: f.page, pageSize: MATCHES_PAGE_SIZE })}`, { schema: MatchPage }),
+    placeholderData: keepPreviousData,
+    retry: noRetryOnAuth,
+  });
+  useSignOutOn401(q.error);
+  return q;
+}
+
+/** `boost: null` makes it an ordinary match again. The answer carries only the new value: patch it into every cached page. */
+export function useSetMatchBoost() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, boost }: { id: string; boost: number | null }) => adminFetch(`matches/${id}/boost`, { method: "PUT", body: { boost }, schema: BoostResult }),
+    onSuccess: (res) => {
+      qc.setQueriesData<MatchPage>({ queryKey: ["admin", "matches"] }, (data) => data && { ...data, items: data.items.map((m) => (m.id === res.matchId ? { ...m, boost: res.newBoost } : m)) });
+      qc.invalidateQueries({ queryKey: ["admin", "matches"], refetchType: "none" });
+    },
+  });
+}
+
+// ---- shop
+
+export const SHOP_PAGE_SIZE = 10;
+export type ShopFilter = { search: string; active: boolean | null; page: number };
+
+export function useAdminShop(f: ShopFilter) {
+  const q = useQuery({
+    queryKey: ["admin", "shop", f.search, f.active, f.page],
+    queryFn: () => adminFetch(`shop/items${query({ search: f.search, active: f.active ?? undefined, page: f.page, pageSize: SHOP_PAGE_SIZE })}`, { schema: ShopPage }),
+    placeholderData: keepPreviousData,
+    retry: noRetryOnAuth,
+  });
+  useSignOutOn401(q.error);
+  return q;
+}
+
+/** An edit answers with the whole item: patch it into every cached page. The server can't delete items, so "off" is how one leaves the shop. */
+export function useSaveShopItem() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, fields }: { id: string; fields: ShopFields }) => adminFetch(`shop/items/${encodeURIComponent(id)}`, { method: "PUT", body: fields, schema: AdminShopItem }),
+    onSuccess: (item) => {
+      qc.setQueriesData<ShopPage>({ queryKey: ["admin", "shop"] }, (data) => data && { ...data, items: data.items.map((x) => (x.id === item.id ? item : x)) });
+      qc.invalidateQueries({ queryKey: ["admin", "shop"], refetchType: "none" });
+    },
+  });
+}
+
+export function useCreateShopItem() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ShopFields & { id: string; slot: string }) => adminFetch("shop/items", { method: "POST", body, schema: AdminShopItem }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "shop"] }),
   });
 }
 

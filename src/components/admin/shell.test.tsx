@@ -15,7 +15,7 @@ describe("admin shell on phones", () => {
     fireEvent.click(screen.getByRole("button", { name: "منوی بخش‌ها" }));
     const drawer = await screen.findByRole("dialog");
     const nav = within(drawer).getByRole("navigation", { name: "بخش‌های مدیریت" });
-    expect(within(nav).getAllByRole("link")).toHaveLength(10);
+    expect(within(nav).getAllByRole("link")).toHaveLength(12);
     expect(within(nav).getByRole("link", { name: "تیم‌ها" }).getAttribute("aria-current")).toBe("page");
     expect(within(drawer).getByText("root")).toBeTruthy();
     expect(within(drawer).getByRole("button", { name: "خروج" })).toBeTruthy();

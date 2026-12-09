@@ -1,8 +1,25 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { AdminApiError, AuditPage, TeamPage, adminFetch, query } from "./api";
+import { AdminApiError, AuditPage, CompetitionPage, ShopPage, TeamPage, adminFetch, query } from "./api";
 
 const team = { id: "42", name: "Arsenal", persianName: null, persianNamePinned: false, code: "ARS", country: "England", logo: null };
+
+describe("competition page", () => {
+  it("reads numbered pages with a total, int32 as number or string", () => {
+    const c = { id: "3", name: "Premier League", persianName: null, type: "League", country: "England", logo: null, countryFlag: null, isEnabled: true, priority: "10" };
+    const page = CompetitionPage.parse({ items: [c], page: "2", pageSize: 10, totalCount: "31" });
+    expect(page.items[0]).toMatchObject({ id: 3, priority: 10 });
+    expect([page.page, page.totalCount]).toEqual([2, 31]);
+  });
+});
+
+describe("shop page", () => {
+  it("reads an item with a null look and image, and int64 price as a string", () => {
+    const item = { id: "kit-red", slot: "kit", nameEn: "Red kit", nameFa: "لباس قرمز", detailEn: null, detailFa: null, look: null, imageUrl: null, price: "1500", requiredLevel: 3, isActive: true, sortOrder: "2", addedAtUtc: "2026-12-01T00:00:00Z", updatedAtUtc: "2026-12-01T00:00:00Z" };
+    const page = ShopPage.parse({ items: [item], page: 1, pageSize: 10, totalCount: "1" });
+    expect(page.items[0]).toMatchObject({ price: 1500, sortOrder: 2, look: null });
+  });
+});
 
 describe("admin api schemas", () => {
   it("reads int32 fields sent as numbers or strings, and a null cursor", () => {

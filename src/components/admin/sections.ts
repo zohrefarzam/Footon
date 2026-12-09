@@ -1,4 +1,4 @@
-import { Crosshair, History, Image, Landmark, LayoutGrid, ListChecks, Shield, ShoppingBag, UserCog, Users } from "lucide-react";
+import { Crosshair, History, Image, Landmark, LayoutGrid, ListChecks, CalendarDays, Shield, ShoppingBag, Trophy, UserCog, Users } from "lucide-react";
 
 /**
  * The admin's sections, in nav order. `note` is the one line under each on the overview.
@@ -8,11 +8,13 @@ export const ADMIN_SECTIONS = [
   { href: "/admin", icon: LayoutGrid, title: "نمای کلی", note: "", live: false },
   { href: "/admin/banners", icon: Image, title: "بنرهای اصلی", note: "بنرهای صفحهٔ خانه را عوض کن یا بنر تازه بذار", live: false },
   { href: "/admin/predictions", icon: Crosshair, title: "پیش‌بینی‌ها", note: "نوع‌ها، حداقل شرط، زمان قفل و بازی‌های ۲ برابر", live: false },
-  { href: "/admin/shop", icon: ShoppingBag, title: "فروشگاه", note: "قیمت، سطح لازم و کالاهای تازه", live: false },
+  { href: "/admin/shop", icon: ShoppingBag, title: "فروشگاه", note: "قیمت، سطح لازم و کالاهای تازه", live: true },
   { href: "/admin/missions", icon: ListChecks, title: "مأموریت‌ها", note: "هدف، جایزه و روشن یا خاموش", live: false },
   { href: "/admin/treasury", icon: Landmark, title: "خزانه‌داری", note: "قانون‌های سکه: ورودی، سوزاندن، جایزه‌ها", live: false },
   { href: "/admin/users", icon: Users, title: "کاربران", note: "مشخصات کاربرها و کارهایی که کردن", live: false },
   { href: "/admin/teams", icon: Shield, title: "تیم‌ها", note: "اسم فارسی تیم‌ها را بنویس یا درست کن", live: true },
+  { href: "/admin/competitions", icon: Trophy, title: "لیگ‌ها", note: "اسم فارسی، روشن یا خاموش و اولویت لیگ‌ها", live: true },
+  { href: "/admin/matches", icon: CalendarDays, title: "بازی‌ها", note: "بازی‌ها را پیدا کن و بازی‌های ضریب‌دار (۲ تا ۱۰ برابر) را مشخص کن", live: true },
   { href: "/admin/admins", icon: UserCog, title: "ادمین‌ها", note: "حساب ادمین تازه، دسترسی‌ها و رمز", live: true },
   { href: "/admin/audit", icon: History, title: "گزارش کارها", note: "هر کاری که ادمین‌ها کردن، با نتیجه‌اش", live: true },
 ] as const;

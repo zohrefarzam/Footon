@@ -60,6 +60,65 @@ export type TeamPage = z.infer<typeof TeamPage>;
 
 export const PersianNameResult = z.object({ oldName: z.string().nullable(), newName: z.string().nullable() });
 
+export const AdminCompetition = z.object({
+  id: int,
+  name: z.string(),
+  persianName: z.string().nullable(),
+  type: z.string(),
+  country: z.string().nullable(),
+  logo: z.string().nullable(),
+  countryFlag: z.string().nullable(),
+  isEnabled: z.boolean(),
+  priority: int,
+});
+export type AdminCompetition = z.infer<typeof AdminCompetition>;
+/** Competitions come in numbered pages with a total, unlike teams' cursor. */
+export const CompetitionPage = z.object({ items: z.array(AdminCompetition), page: int, pageSize: int, totalCount: int });
+export type CompetitionPage = z.infer<typeof CompetitionPage>;
+
+export const AdminMatch = z.object({
+  id: z.string(),
+  competitionId: int,
+  homeTeam: z.string(),
+  awayTeam: z.string(),
+  kickoffUtc: z.string(),
+  status: z.string(),
+  /** The coin multiplier of a big match (2 = "2x"); null = an ordinary match. */
+  boost: int.nullable(),
+});
+export type AdminMatch = z.infer<typeof AdminMatch>;
+export const MatchPage = z.object({ items: z.array(AdminMatch), page: int, pageSize: int, totalCount: int });
+export type MatchPage = z.infer<typeof MatchPage>;
+export const BoostResult = z.object({ matchId: z.string(), oldBoost: int.nullable(), newBoost: int.nullable() });
+
+/** A shop item's two drawn colours (the backend keeps just these two; the drawn design comes from the item's category). */
+export const ShopLook = z.object({ primary: z.string(), secondary: z.string() });
+export type ShopLook = z.infer<typeof ShopLook>;
+export const AdminShopItem = z.object({
+  id: z.string(),
+  slot: z.string(),
+  nameEn: z.string(),
+  nameFa: z.string(),
+  detailEn: z.string().nullable(),
+  detailFa: z.string().nullable(),
+  look: ShopLook.nullable(),
+  imageUrl: z.string().nullable(),
+  price: z.coerce.number().int(),
+  requiredLevel: int,
+  isActive: z.boolean(),
+  sortOrder: int,
+  addedAtUtc: z.string(),
+  updatedAtUtc: z.string(),
+});
+export type AdminShopItem = z.infer<typeof AdminShopItem>;
+export const ShopPage = z.object({ items: z.array(AdminShopItem), page: int, pageSize: int, totalCount: int });
+export type ShopPage = z.infer<typeof ShopPage>;
+/** What an edit sends (every field, as the PUT wants): the item minus its id, slot and dates. */
+export type ShopFields = Pick<AdminShopItem, "nameEn" | "nameFa" | "detailEn" | "detailFa" | "look" | "imageUrl" | "price" | "requiredLevel" | "isActive" | "sortOrder">;
+
+/** The list doesn't carry the score, so the PUT's answer (old and new) is the only place it shows. */
+export const PopularityResult = z.object({ oldScore: z.coerce.number(), newScore: z.coerce.number() });
+
 export type AdminErrorCode = "unauthorized" | "forbidden" | "not_found" | "bad_request" | "offline" | "server" | "invalid_response";
 
 export class AdminApiError extends Error {

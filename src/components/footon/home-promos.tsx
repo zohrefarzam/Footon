@@ -1,13 +1,10 @@
 "use client";
 
-import { useAdmin } from "@/lib/admin/store";
+import { usePromos } from "@/lib/promos";
 import { PromoCarousel } from "./promo-banner";
 
-/**
- * Home's banners as the admin panel left them.
- * shortcut: reads the in-memory admin store, so edits show only in the same tab until a reload; read the banners endpoint once the backend has one.
- */
+/** Home's banners from the backend; nothing while loading, on an error, or when none are published. */
 export function HomePromos() {
-  const banners = useAdmin((s) => s.banners);
-  return <PromoCarousel promos={banners} />;
+  const { data } = usePromos();
+  return data?.length ? <PromoCarousel promos={data} /> : null;
 }

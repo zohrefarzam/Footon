@@ -355,7 +355,6 @@ function DemoNumbers() {
     { href: "/admin/users", label: "سکه دست بازیکن‌ها", value: formatCoins(s.users.reduce((n, u) => n + u.coins, 0)), coin: true },
     { href: "/admin/users", label: "پیش‌بینی درست", value: predictions ? formatPercent((right / predictions) * 100) : "—" },
     { href: "/admin/banners", label: "بنر روی خانه", value: formatNumber(s.banners.length) },
-    { href: "/admin/shop", label: "کالای روشن فروشگاه", value: formatNumber(s.shop.filter((i) => i.enabled).length) },
     { href: "/admin/missions", label: "مأموریت فعال", value: formatNumber(s.quests.filter((q) => q.enabled).length) },
   ];
   return (
@@ -364,7 +363,7 @@ function DemoNumbers() {
         <FlaskConical className="size-4" aria-hidden="true" />
         دادهٔ آزمایشی: این بخش‌ها هنوز به سرور وصل نیستن
       </h2>
-      <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-6">
+      <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-5">
         {items.map((it) => (
           <li key={it.label}>
             <Link href={it.href} className="block rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60">

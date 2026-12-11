@@ -177,7 +177,7 @@ function Row({ match: m, onEdit }: { match: AdminMatch; onEdit: () => void }) {
   const toggle = (on: boolean) =>
     set.mutate(
       { id: m.id, boost: on ? DEFAULT_BOOST : null },
-      { onSuccess: () => notify(on ? "بازی ضریب‌دار شد" : "بازی دوباره عادی شد"), onError: (e) => notify(adminErrorText(e)) },
+      { onSuccess: () => notify(on ? "بازی ضریب‌دار شد" : "بازی دوباره عادی شد") },
     );
   return (
     <tr onClick={onEdit} className="cursor-pointer border-t border-line transition-colors first:border-t-0 hover:bg-surface-hover">

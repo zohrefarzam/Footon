@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { AdminApiError, AuditPage, CompetitionPage, ShopPage, TeamPage, adminFetch, query } from "./api";
+import { AdminApiError, AuditPage, CompetitionPage, ShopPage, TeamPage, adminErrorText, adminFetch, problemText, query, UploadedImage } from "./api";
 
 const team = { id: "42", name: "Arsenal", persianName: null, persianNamePinned: false, code: "ARS", country: "England", logo: null };
 
@@ -68,8 +68,47 @@ describe("adminFetch", () => {
     expect(await code(adminFetch("me"))).toBe("offline");
   });
 
+  it("keeps the backend's reason on a refusal, and maps 409 and 413", async () => {
+    respond(400, { title: "One or more validation errors occurred.", errors: { Image: ["The image is missing or longer than 500 characters."] } });
+    const e = await adminFetch("banners", { method: "POST", body: {} }).catch((x: AdminApiError) => x);
+    expect(e).toMatchObject({ code: "bad_request", status: 400, detail: "The image is missing or longer than 500 characters." });
+    expect(adminErrorText(e)).toContain("The image is missing");
+    respond(409, { detail: "Changed meanwhile" });
+    expect(await code(adminFetch("shop/items/a", { method: "PUT", body: {} }))).toBe("conflict");
+    respond(413);
+    expect(await code(adminFetch("banners", { method: "POST", body: {} }))).toBe("too_large");
+  });
+
+  it("never shows a 5xx body to the admin", async () => {
+    respond(500, { detail: "NullReferenceException at Foo.Bar" });
+    const e = await adminFetch("admins").catch((x: AdminApiError) => x);
+    expect(e).toMatchObject({ code: "server", detail: undefined });
+    expect(adminErrorText(e)).not.toContain("NullReference");
+  });
+
+  it("sends a FormData as multipart, without forcing a JSON content type", async () => {
+    respond(200, { url: "https://cdn.example/banner.webp" });
+    const body = new FormData();
+    body.append("file", new File(["x"], "a.webp", { type: "image/webp" }));
+    expect((await adminFetch("banners/images", { method: "POST", body, schema: UploadedImage })).url).toBe("https://cdn.example/banner.webp");
+    const init = vi.mocked(fetch).mock.calls[0][1]!;
+    expect(init.body).toBe(body);
+    expect(init.headers).toBeUndefined();
+  });
+
   it("accepts a 204 when no schema is asked for", async () => {
     respond(204);
     expect(await adminFetch("me/password", { method: "POST", body: { currentPassword: "a", newPassword: "b" } })).toBeUndefined();
+  });
+});
+
+describe("problemText", () => {
+  it("picks the first readable message", () => {
+    expect(problemText({ errors: { A: [], B: ["bad b"] }, title: "x" })).toBe("bad b");
+    expect(problemText({ detail: "  nope " })).toBe("nope");
+    expect(problemText({ title: "Only a title" })).toBe("Only a title");
+    expect(problemText("plain")).toBe("plain");
+    expect(problemText(null)).toBeUndefined();
+    expect(problemText({ errors: 5 })).toBeUndefined();
   });
 });

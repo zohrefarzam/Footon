@@ -10,8 +10,7 @@ import type { AuditAction, AuditOutcome } from "@/lib/admin/api";
 import { useAdmins, useAuditWindow, useMissingPersianCount } from "@/lib/admin/queries";
 import { actionsPerDay, outcomeSplit, topBy, type DayCount } from "@/lib/admin/stats";
 import { useAdmin } from "@/lib/admin/store";
-import { formatCoins } from "@/lib/economy";
-import { formatNumber, formatPercent } from "@/lib/format";
+import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ChartCard, Donut } from "./charts";
 import { LoadError } from "./remote";
@@ -348,13 +347,7 @@ function TopList({ title, rows, ready }: { title: string; rows: { name: string; 
 
 function DemoNumbers() {
   const s = useAdmin();
-  const predictions = s.users.reduce((n, u) => n + u.predictions, 0);
-  const right = s.users.reduce((n, u) => n + u.right, 0);
   const items: { href: string; label: string; value: string; coin?: boolean }[] = [
-    { href: "/admin/users", label: "بازیکن", value: formatNumber(s.users.length) },
-    { href: "/admin/users", label: "سکه دست بازیکن‌ها", value: formatCoins(s.users.reduce((n, u) => n + u.coins, 0)), coin: true },
-    { href: "/admin/users", label: "پیش‌بینی درست", value: predictions ? formatPercent((right / predictions) * 100) : "—" },
-    { href: "/admin/banners", label: "بنر روی خانه", value: formatNumber(s.banners.length) },
     { href: "/admin/missions", label: "مأموریت فعال", value: formatNumber(s.quests.filter((q) => q.enabled).length) },
   ];
   return (

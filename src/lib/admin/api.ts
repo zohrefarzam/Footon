@@ -91,6 +91,50 @@ export const MatchPage = z.object({ items: z.array(AdminMatch), page: int, pageS
 export type MatchPage = z.infer<typeof MatchPage>;
 export const BoostResult = z.object({ matchId: z.string(), oldBoost: int.nullable(), newBoost: int.nullable() });
 
+/** A player account as the admin service lists it. Suspended while `suspendedUntilUtc` is in the future. */
+export const AdminUser = z.object({
+  id: z.string(),
+  username: z.string(),
+  phoneNumber: z.string().nullable(),
+  email: z.string().nullable(),
+  registeredAtUtc: z.string(),
+  suspendedUntilUtc: z.string().nullable(),
+  suspensionReason: z.string().nullable(),
+});
+export type AdminUser = z.infer<typeof AdminUser>;
+export const UserPage = z.object({ items: z.array(AdminUser), page: int, pageSize: int, totalCount: int });
+export type UserPage = z.infer<typeof UserPage>;
+/** One thing a player did, from any service (`source`). `nextBefore` pages back in time; `unavailable` names the sources that didn't answer. */
+export const UserActivityPage = z.object({
+  items: z.array(z.object({ at: z.string(), source: z.string(), kind: z.string(), summary: z.string() })),
+  nextBefore: z.string().nullable(),
+  unavailable: z.array(z.string()),
+});
+export type UserActivityPage = z.infer<typeof UserActivityPage>;
+
+/** Where an uploaded picture now lives. */
+export const UploadedImage = z.object({ url: z.string() });
+
+/** A Home banner. `colors` is [ground, ink, accent]; `sortOrder` is its place in Home's row. */
+export const AdminBanner = z.object({
+  id: z.string(),
+  partner: z.string().nullable(),
+  badges: z.array(z.string()),
+  headline: z.string(),
+  body: z.string().nullable(),
+  cta: z.string(),
+  href: z.string(),
+  isExternal: z.boolean(),
+  colors: z.array(z.string()),
+  image: z.string().nullable(),
+  sortOrder: int,
+  isActive: z.boolean(),
+});
+export type AdminBanner = z.infer<typeof AdminBanner>;
+export const AdminBanners = z.array(AdminBanner);
+/** What a create or an edit sends (every field, as the backend wants): the banner minus its id and place. */
+export type BannerFields = Omit<AdminBanner, "id" | "sortOrder">;
+
 /** A shop item's two drawn colours (the backend keeps just these two; the drawn design comes from the item's category). */
 export const ShopLook = z.object({ primary: z.string(), secondary: z.string() });
 export type ShopLook = z.infer<typeof ShopLook>;
@@ -119,30 +163,48 @@ export type ShopFields = Pick<AdminShopItem, "nameEn" | "nameFa" | "detailEn" | 
 /** The list doesn't carry the score, so the PUT's answer (old and new) is the only place it shows. */
 export const PopularityResult = z.object({ oldScore: z.coerce.number(), newScore: z.coerce.number() });
 
-export type AdminErrorCode = "unauthorized" | "forbidden" | "not_found" | "bad_request" | "offline" | "server" | "invalid_response";
+export type AdminErrorCode = "unauthorized" | "forbidden" | "not_found" | "bad_request" | "conflict" | "too_large" | "offline" | "server" | "invalid_response";
 
 export class AdminApiError extends Error {
   constructor(
     public code: AdminErrorCode,
     public status = 0,
+    /** What the backend said was wrong, as it wrote it (a validation message). Only for 4xx. */
+    public detail?: string,
   ) {
     super(code);
     this.name = "AdminApiError";
   }
 }
 
-const CODES: Record<number, AdminErrorCode> = { 400: "bad_request", 401: "unauthorized", 403: "forbidden", 404: "not_found", 422: "bad_request" };
+const CODES: Record<number, AdminErrorCode> = { 400: "bad_request", 401: "unauthorized", 403: "forbidden", 404: "not_found", 409: "conflict", 413: "too_large", 422: "bad_request" };
+
+/** The first human sentence in an error body: ASP.NET validation `errors`, else `detail`, `message`, `error` or `title`. */
+export function problemText(body: unknown): string | undefined {
+  if (typeof body === "string") return body.trim().slice(0, 200) || undefined;
+  if (!body || typeof body !== "object") return undefined;
+  const b = body as Record<string, unknown>;
+  const fromErrors = b.errors && typeof b.errors === "object" ? Object.values(b.errors).flat().find((m): m is string => typeof m === "string" && !!m.trim()) : undefined;
+  return [fromErrors, b.detail, b.message, b.error, b.title].map((m) => (typeof m === "string" ? m.trim() : "")).find(Boolean)?.slice(0, 200);
+}
 
 /** One admin call. With a `schema` the body is parsed; without, any 2xx is enough (204s). */
 export async function adminFetch<T>(path: string, init: { method?: string; body?: unknown; schema?: z.ZodType<T> } = {}): Promise<T> {
   const { method = "GET", body, schema } = init;
+  // a FormData goes as it is: the browser writes the multipart boundary into the content type itself
+  const form = body instanceof FormData;
   const res = await fetch(`/api/admin/${path}`, {
     method,
-    headers: body === undefined ? undefined : { "content-type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: body === undefined || form ? undefined : { "content-type": "application/json" },
+    body: body === undefined ? undefined : form ? body : JSON.stringify(body),
   }).catch(() => null);
   if (!res) throw new AdminApiError("offline");
-  if (!res.ok) throw new AdminApiError(CODES[res.status] ?? (res.status === 502 ? "offline" : "server"), res.status);
+  if (!res.ok) {
+    const code = CODES[res.status] ?? (res.status === 502 ? "offline" : "server");
+    // a refusal says why (a rule the form can't know); a 5xx body is the server's business, not the admin's
+    const detail = ["bad_request", "conflict"].includes(code) ? problemText(await res.json().catch(() => null)) : undefined;
+    throw new AdminApiError(code, res.status, detail);
+  }
   if (!schema) return undefined as T;
   const parsed = schema.safeParse(await res.json().catch(() => null));
   if (!parsed.success) throw new AdminApiError("invalid_response", res.status);
@@ -160,11 +222,15 @@ export function query(params: Record<string, string | number | boolean | null | 
 /** What the admin reads when a call fails. */
 export function adminErrorText(e: unknown) {
   const code = e instanceof AdminApiError ? e.code : "server";
+  // the backend's own words, isolated so its English doesn't scramble the Persian around it
+  if (e instanceof AdminApiError && e.detail) return `سرور قبول نکرد: \u2068${e.detail}\u2069`;
   return {
     unauthorized: "نشستت تموم شده. دوباره وارد شو.",
     forbidden: "اجازهٔ این کار را نداری.",
     not_found: "پیدا نشد. شاید یکی دیگه عوضش کرده.",
     bad_request: "سرور این را قبول نکرد. ورودی‌ها را چک کن.",
+    conflict: "این با تغییر دیگه‌ای جور درنمیاد. صفحه را تازه کن و دوباره امتحان کن.",
+    too_large: "حجم چیزی که فرستادی برای سرور زیاده. کوچیک‌ترش کن.",
     offline: "به سرور وصل نشد. اینترنت را چک کن و دوباره امتحان کن.",
     server: "سرور خطا داد. کمی بعد دوباره امتحان کن.",
     invalid_response: "جواب سرور عجیب بود. دوباره امتحان کن.",

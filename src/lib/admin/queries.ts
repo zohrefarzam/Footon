@@ -10,6 +10,13 @@ import {
   MatchPage,
   CompetitionPage,
   AdminCompetition,
+  AdminBanner,
+  AdminBanners,
+  AdminUser,
+  UploadedImage,
+  UserActivityPage,
+  UserPage,
+  type BannerFields,
   AdminShopItem,
   ShopPage,
   type ShopFields,
@@ -224,6 +231,86 @@ export function useCreateShopItem() {
   return useMutation({
     mutationFn: (body: ShopFields & { id: string; slot: string }) => adminFetch("shop/items", { method: "POST", body, schema: AdminShopItem }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "shop"] }),
+  });
+}
+
+// ---- banners
+
+const BANNERS = ["admin", "banners"] as const;
+
+/** Every banner, in Home's order, hidden ones too. */
+export function useAdminBanners() {
+  const q = useQuery({ queryKey: BANNERS, queryFn: async () => (await adminFetch("banners", { schema: AdminBanners })).toSorted((a, b) => a.sortOrder - b.sortOrder), retry: noRetryOnAuth });
+  useSignOutOn401(q.error);
+  return q;
+}
+
+/** Home reads the public list, so every banner write refreshes both. */
+function useBannerWrite<V>(call: (v: V) => Promise<unknown>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: call,
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: BANNERS }), qc.invalidateQueries({ queryKey: ["promos"] })]),
+  });
+}
+
+export const useCreateBanner = () => useBannerWrite((body: BannerFields) => adminFetch("banners", { method: "POST", body, schema: AdminBanner }));
+export const useSaveBanner = () => useBannerWrite(({ id, fields }: { id: string; fields: BannerFields }) => adminFetch(`banners/${id}`, { method: "PUT", body: fields, schema: AdminBanner }));
+export const useDeleteBanner = () => useBannerWrite((id: string) => adminFetch(`banners/${id}`, { method: "DELETE" }));
+/** `ids` is every banner id in the new order. */
+export const useReorderBanners = () => useBannerWrite((ids: string[]) => adminFetch("banners/order", { method: "PUT", body: { ids } }));
+
+/** Uploads a picture and answers with its link, to go in `image` / `imageUrl`. */
+export function useUploadImage() {
+  return useMutation({
+    mutationFn: async (file: File) => {
+      const body = new FormData();
+      body.append("file", file);
+      return (await adminFetch("banners/images", { method: "POST", body, schema: UploadedImage })).url;
+    },
+  });
+}
+
+// ---- players
+
+export const USERS_PAGE_SIZE = 10;
+
+export function useAdminUsers(f: { search: string; page: number }) {
+  const q = useQuery({
+    queryKey: ["admin", "users", f.search, f.page],
+    queryFn: () => adminFetch(`users${query({ search: f.search, page: f.page, pageSize: USERS_PAGE_SIZE })}`, { schema: UserPage }),
+    placeholderData: keepPreviousData,
+    retry: noRetryOnAuth,
+  });
+  useSignOutOn401(q.error);
+  return q;
+}
+
+/** A player's activity, newest first; `nextBefore` is the cursor for older ones. */
+export function useUserActivity(id: string) {
+  const q = useInfiniteQuery({
+    queryKey: ["admin", "user-activity", id],
+    queryFn: ({ pageParam }) => adminFetch(`users/${id}/activity${query({ before: pageParam, limit: 20 })}`, { schema: UserActivityPage }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextBefore,
+    retry: noRetryOnAuth,
+  });
+  useSignOutOn401(q.error);
+  return q;
+}
+
+/** `untilUtc: null` lifts the suspension. Both answer with the whole account: patch it into every cached page. */
+export function useSetSuspension() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, untilUtc, reason }: { id: string; untilUtc: string | null; reason: string }) =>
+      untilUtc === null
+        ? adminFetch(`users/${id}/suspension`, { method: "DELETE", schema: AdminUser })
+        : adminFetch(`users/${id}/suspension`, { method: "PUT", body: { untilUtc, reason: reason.trim() || null }, schema: AdminUser }),
+    onSuccess: (user) => {
+      qc.setQueriesData<UserPage>({ queryKey: ["admin", "users"] }, (data) => data && { ...data, items: data.items.map((x) => (x.id === user.id ? user : x)) });
+      qc.invalidateQueries({ queryKey: ["admin", "users"], refetchType: "none" });
+    },
   });
 }
 

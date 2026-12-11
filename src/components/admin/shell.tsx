@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { FlaskConical, KeyRound, LogOut, Menu, UserRound, X } from "lucide-react";
+import { CircleAlert, FlaskConical, KeyRound, LogOut, Menu, UserRound, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
 import { Winky } from "@/components/footon/winky";
@@ -74,12 +74,12 @@ function SavedToast() {
   const shown = flash && flash.id !== doneId ? flash : null;
   useEffect(() => {
     if (!flash) return;
-    const t = setTimeout(() => setDoneId(flash.id), 2200);
+    const t = setTimeout(() => setDoneId(flash.id), flash.tone === "error" ? 6000 : 2200);
     return () => clearTimeout(t);
   }, [flash]);
 
   return (
-    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-6 z-[60] flex justify-center px-5">
+    <div role={shown?.tone === "error" ? "alert" : "status"} aria-live={shown?.tone === "error" ? "assertive" : "polite"} className="pointer-events-none fixed inset-x-0 bottom-6 z-[60] flex justify-center px-5">
       <AnimatePresence>
         {shown && (
           <motion.p
@@ -88,14 +88,18 @@ function SavedToast() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: reduce ? 0 : 8 }}
             transition={{ type: "spring", stiffness: 420, damping: 30 }}
-            className="flex items-center gap-2.5 rounded-full border border-primary-line bg-surface-2 py-2 ps-2 pe-4 text-sm font-semibold shadow-[0_24px_48px_-20px_rgb(0_0_0/0.9)]"
+            className={cn("flex max-w-full items-center gap-2.5 rounded-2xl border bg-surface-2 py-2 ps-2 pe-4 text-sm font-semibold shadow-[0_24px_48px_-20px_rgb(0_0_0/0.9)]", shown.tone === "error" ? "border-loss/40" : "border-primary-line")}
           >
-            <span className="flex size-7 items-center justify-center rounded-full bg-primary-soft text-primary" aria-hidden="true">
-              <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
-                <path d="M20 6 9 17l-5-5" pathLength={1} className="animate-draw [stroke-dasharray:1]" />
-              </svg>
+            <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-full", shown.tone === "error" ? "bg-loss-soft text-loss" : "bg-primary-soft text-primary")} aria-hidden="true">
+              {shown.tone === "error" ? (
+                <CircleAlert className="size-4" />
+              ) : (
+                <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M20 6 9 17l-5-5" pathLength={1} className="animate-draw [stroke-dasharray:1]" />
+                </svg>
+              )}
             </span>
-            {shown.text}
+            <span className="min-w-0">{shown.text}</span>
           </motion.p>
         )}
       </AnimatePresence>

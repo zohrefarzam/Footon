@@ -2,13 +2,14 @@
 
 import { useId, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
-import { ChevronLeft, ChevronRight, ImageIcon, Upload } from "lucide-react";
+import { ChevronLeft, ChevronRight, ImageIcon, Loader2, Upload } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { adminErrorText } from "@/lib/admin/api";
 import { pageList } from "@/lib/admin/paging";
 import { useAdmin } from "@/lib/admin/store";
 import { formatNumber, toLatinDigits } from "@/lib/format";
@@ -48,14 +49,14 @@ export function AdminPage({ title, note, action, children }: { title: string; no
   );
 }
 
-export function TextField({ label, value, onChange, dir, className }: { label: string; value: string; onChange: (v: string) => void; dir?: "ltr"; className?: string }) {
+export function TextField({ label, value, onChange, dir, required, className }: { label: string; value: string; onChange: (v: string) => void; dir?: "ltr"; /** The server needs it: says so to screen readers too. */ required?: boolean; className?: string }) {
   const id = useId();
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
       <Label htmlFor={id} className="text-[13px] font-medium text-muted-foreground">
         {label}
       </Label>
-      <Input id={id} value={value} dir={dir} onChange={(e) => onChange(e.target.value)} />
+      <Input id={id} value={value} dir={dir} aria-required={required || undefined} onChange={(e) => onChange(e.target.value)} />
     </div>
   );
 }
@@ -238,55 +239,52 @@ export function NumberField({
 
 const MAX_IMAGE = 2 * 1024 * 1024;
 
-/**
- * Reads a picked file into a data URL after checking its type and size; `error` says what was refused.
- * shortcut: the image lives in memory only and is gone on refresh; upload it to storage once the backend has an endpoint.
- */
-export function useImagePick(onChange: (v: string) => void) {
+/** Checks a picked file's type and size, uploads it, and hands back its link; `error` says what was refused, `busy` while it travels. */
+export function useImagePick(onChange: (v: string) => void, upload: (file: File) => Promise<string>) {
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const pick = (file?: File) => {
     if (!file) return;
     if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) return setError("فقط PNG، JPG یا WebP.");
     if (file.size > MAX_IMAGE) return setError("حجمش بیشتر از ۲ مگابایته. یه نسخهٔ کوچیک‌تر بده.");
     setError(null);
-    const r = new FileReader();
-    r.onload = () => onChange(String(r.result));
-    r.onerror = () => setError("خوندن فایل نشد. یه بار دیگه انتخابش کن.");
-    r.readAsDataURL(file);
+    setBusy(true);
+    upload(file)
+      .then(onChange)
+      .catch((e) => setError(adminErrorText(e)))
+      .finally(() => setBusy(false));
   };
-  return { pick, error };
+  return { pick, error, busy };
 }
 
-/**
- * An image picked from the computer (PNG, JPG or WebP, 2 MB max), kept as a data URL.
- */
-export function ImageField({ label, hint, wide, value, onChange }: { label: string; hint: string; wide?: boolean; value?: string; onChange: (v: string | undefined) => void }) {
+/** An image picked from the computer (PNG, JPG or WebP, 2 MB max) and uploaded: `value` and `onChange` carry its link. */
+export function ImageField({ label, hint, wide, value, onChange, upload }: { label: string; hint: string; wide?: boolean; value?: string; onChange: (v: string | undefined) => void; upload: (file: File) => Promise<string> }) {
   const id = useId();
-  const { pick, error } = useImagePick(onChange);
+  const { pick, error, busy } = useImagePick(onChange, upload);
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-[13px] font-medium text-muted-foreground">{label}</span>
       <div className="flex items-center gap-3 rounded-md border border-dashed border-line-strong bg-dots p-3">
         <span className={cn("relative shrink-0 overflow-hidden rounded-sm border border-line-strong bg-surface-3", wide ? "h-[52px] w-[104px]" : "h-[78px] w-[52px]")}>
-          {value ? <Image src={value} alt="" fill unoptimized sizes="52px" className="object-cover" /> : <ImageIcon className="absolute inset-0 m-auto size-5 text-muted-foreground" aria-hidden="true" />}
+          {value ? <Image src={value} alt="" fill unoptimized sizes="104px" className="object-cover" /> : <ImageIcon className="absolute inset-0 m-auto size-5 text-muted-foreground" aria-hidden="true" />}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-2">
           <span className="text-xs leading-relaxed text-muted-foreground">PNG، JPG یا WebP تا ۲ مگابایت. {hint}</span>
           <span className="flex gap-2">
-            <Button asChild size="sm" variant="secondary">
-              <label htmlFor={id} className="cursor-pointer">
-                <Upload aria-hidden="true" />
-                {value ? "عوضش کن" : "انتخاب عکس"}
+            <Button asChild size="sm" variant="secondary" aria-disabled={busy}>
+              <label htmlFor={id} className={cn("cursor-pointer", busy && "pointer-events-none opacity-60")}>
+                {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Upload aria-hidden="true" />}
+                {busy ? "در حال آپلود…" : value ? "عوضش کن" : "انتخاب عکس"}
               </label>
             </Button>
-            {value && (
+            {value && !busy && (
               <Button type="button" size="sm" variant="ghost" onClick={() => onChange(undefined)}>
                 برداشتن
               </Button>
             )}
           </span>
         </span>
-        <input id={id} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => (pick(e.target.files?.[0]), (e.target.value = ""))} />
+        <input id={id} type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} className="sr-only" onChange={(e) => (pick(e.target.files?.[0]), (e.target.value = ""))} />
       </div>
       {error && (
         <p role="alert" className="text-xs text-loss">

@@ -82,27 +82,34 @@ export function PromoBanner({ promo: p, slot, className }: { promo: Promo; slot:
         <span aria-hidden="true" className="absolute inset-0 -z-10">
           <Image src={p.background} alt="" fill unoptimized sizes="430px" className="object-cover" />
           {/* flat veil in the ground colour keeps the ink readable on any photo */}
-          <span className="absolute inset-0 opacity-55" style={{ background: ground }} />
+          <span className="absolute inset-0 opacity-65" style={{ background: ground }} />
         </span>
       )}
       {/* one quiet accent band along the bottom, in the banner's colour */}
       <span aria-hidden="true" className="absolute inset-x-0 bottom-0 -z-10 h-1" style={{ background: accent }} />
 
       <span aria-hidden="true" className="flex min-w-0 flex-col" style={{ color: ink }}>
-        <span className="flex h-5 min-w-0 items-center gap-1.5 overflow-hidden">
-          {p.partner && (
+        {p.partner && (
+          <span className="flex h-5 min-w-0 items-center gap-1.5">
             <span className="shrink-0 rounded-full border px-1.5 text-[11px] leading-[18px] font-medium" style={{ borderColor: `${ink}59` }}>
               تبلیغ
             </span>
-          )}
-          {p.badges?.slice(0, MAX_BADGES).map((b) => (
-            <span key={b} className="shrink-0 rounded-full px-2 text-[11px] leading-5 font-semibold" style={{ background: accent, color: ground }}>
-              {b}
+            <span className="truncate text-[12px] leading-4 font-semibold opacity-80">{p.partner}</span>
+          </span>
+        )}
+        {/* the headline and the badges share one row: the badges sit on the end side, the headline wraps beside them */}
+        <span className={cn("flex min-w-0 items-start gap-2", p.partner && "mt-1.5")}>
+          <span className="line-clamp-2 min-w-0 flex-1 font-display text-[21px] leading-[1.25] font-extrabold text-balance max-[359px]:text-[19px]">{p.headline}</span>
+          {!!p.badges?.length && (
+            <span className="flex shrink-0 flex-col items-end gap-1 pt-0.5">
+              {p.badges.slice(0, MAX_BADGES).map((b) => (
+                <span key={b} className="rounded-full px-2 text-[11px] leading-5 font-semibold whitespace-nowrap" style={{ background: accent, color: ground }}>
+                  {b}
+                </span>
+              ))}
             </span>
-          ))}
+          )}
         </span>
-        {p.partner && <span className="mt-1 truncate text-[12px] leading-4 font-semibold opacity-80">{p.partner}</span>}
-        <span className="mt-1.5 line-clamp-2 font-display text-[21px] leading-[1.25] font-extrabold text-balance max-[359px]:text-[19px]">{p.headline}</span>
         {p.body && <span className="mt-1 line-clamp-1 text-[12px] leading-relaxed opacity-80">{p.body}</span>}
         <span
           className="mt-auto inline-flex h-8 w-fit items-center gap-1 rounded-full px-3 text-[13px] font-semibold whitespace-nowrap transition-transform duration-200 ease-spring group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5"

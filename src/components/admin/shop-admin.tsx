@@ -4,20 +4,19 @@ import { useId, useRef, useState } from "react";
 import { ChevronRight, Plus, Search, ShoppingBag, X } from "lucide-react";
 
 import { Coin } from "@/components/footon/coin";
-import { ItemSwatch } from "@/components/footon/gamification/club-view";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { adminErrorText, type AdminShopItem, type ShopFields } from "@/lib/admin/api";
-import { SHOP_PAGE_SIZE, useAdminShop, useCreateShopItem, useSaveShopItem, useSignOutOn401 } from "@/lib/admin/queries";
+import { SHOP_PAGE_SIZE, useAdminShop, useCreateShopItem, useSaveShopItem, useSignOutOn401, useUploadImage } from "@/lib/admin/queries";
 import { useAdmin } from "@/lib/admin/store";
 import { formatCoins } from "@/lib/economy";
 import { formatNumber } from "@/lib/format";
 import { ShopSlot } from "@/lib/gamification/schemas";
 import { cn } from "@/lib/utils";
-import { AdminPage, Chips, NumberField, Pagination, SwitchField, TextField } from "./kit";
+import { AdminPage, Chips, ImageField, NumberField, Pagination, SwitchField, TextField } from "./kit";
 import { ListSkeleton, LoadError, SaveButton, ServerSheet, useDebounced } from "./remote";
 import { StatusFilter, type Status } from "./status-filter";
 
@@ -31,26 +30,19 @@ const SLOTS: { value: ShopSlot; label: string }[] = [
 const slotLabel = (slot: string) => SLOTS.find((s) => s.value === slot)?.label ?? slot;
 const ACTIVE: Record<Status, boolean | null> = { all: null, on: true, off: false };
 
-/** The uploaded picture's link, else the drawn art for the item's category in its two colours, else a bag. */
-function Thumb({ item, className }: { item: Pick<AdminShopItem, "slot" | "look" | "imageUrl">; className?: string }) {
+/** The item's picture from the backend (`imageUrl`); a bag when it has none or the link is broken. Nothing is drawn from the item's category. */
+function Thumb({ item, className }: { item: Pick<AdminShopItem, "imageUrl">; className?: string }) {
   const [broken, setBroken] = useState(false);
-  if (item.imageUrl && !broken) {
-    return (
-      <span aria-hidden="true" className={cn("flex items-center justify-center overflow-hidden bg-surface-2", className)}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
+  return (
+    <span aria-hidden="true" className={cn("flex items-center justify-center overflow-hidden bg-surface-2", className)}>
+      {item.imageUrl && !broken ? (
+        // eslint-disable-next-line @next/next/no-img-element
         <img src={item.imageUrl} alt="" loading="lazy" onError={() => setBroken(true)} className="size-full object-cover" />
-      </span>
-    );
-  }
-  const slot = ShopSlot.safeParse(item.slot);
-  if (!slot.success) {
-    return (
-      <span aria-hidden="true" className={cn("flex items-center justify-center bg-surface-2", className)}>
+      ) : (
         <ShoppingBag className="size-1/2 text-muted-foreground" />
-      </span>
-    );
-  }
-  return <ItemSwatch slot={slot.data} look={item.look ?? undefined} className={className} />;
+      )}
+    </span>
+  );
 }
 
 function Price({ value }: { value: number }) {
@@ -180,7 +172,7 @@ function Row({ item: i, onEdit }: { item: AdminShopItem; onEdit: () => void }) {
   const toggle = (isActive: boolean) =>
     save.mutate(
       { id: i.id, fields: fieldsOf(i, { isActive }) },
-      { onSuccess: () => notify(isActive ? "کالا توی فروشگاه اومد" : "کالا از فروشگاه برداشته شد"), onError: (e) => notify(adminErrorText(e)) },
+      { onSuccess: () => notify(isActive ? "کالا توی فروشگاه اومد" : "کالا از فروشگاه برداشته شد") },
     );
   const dim = !i.isActive && "opacity-55";
   return (
@@ -273,6 +265,7 @@ function ItemSheet({ item, onClose }: { item: AdminShopItem | null; onClose: () 
 
   const update = useSaveShopItem();
   const create = useCreateShopItem();
+  const upload = useUploadImage();
   const notify = useAdmin((s) => s.notify);
   useSignOutOn401(update.error);
   useSignOutOn401(create.error);
@@ -292,7 +285,7 @@ function ItemSheet({ item, onClose }: { item: AdminShopItem | null; onClose: () 
     isActive: active,
     sortOrder: order,
   };
-  const missing = isNew && !ID_OK.test(id) ? "شناسه را با حرف‌های کوچک انگلیسی، عدد و - بنویس." : !fields.nameFa ? "اسم فارسی لازمه." : !fields.nameEn ? "اسم انگلیسی لازمه." : !colorsOk ? "هر دو رنگ را کامل و مثل #43b883 بنویس، یا هر دو را خالی بذار." : null;
+  const missing = isNew && !ID_OK.test(id) ? "شناسه را با حرف‌های کوچک انگلیسی، عدد و - بنویس." : !fields.nameFa ? "اسم فارسی لازمه." : !fields.nameEn ? "اسم انگلیسی لازمه." : !colorsOk ? "هر دو رنگ را کامل و مثل #43b883 بنویس، یا هر دو را خالی بذار." : fields.imageUrl && !/^(https?:\/\/|\/)/i.test(fields.imageUrl) ? "لینک عکس با / یا https:// شروع میشه." : null;
 
   const save = () => {
     const done = { onSuccess: () => (notify(isNew ? "کالا ساخته شد" : "کالا ذخیره شد"), onClose()) };
@@ -314,7 +307,7 @@ function ItemSheet({ item, onClose }: { item: AdminShopItem | null; onClose: () 
       }
     >
       <div className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3">
-        <Thumb item={{ slot: isNew ? slot : item.slot, look, imageUrl: imageUrl.trim() || null }} className="size-16 shrink-0 rounded-md" />
+        <Thumb item={{ imageUrl: imageUrl.trim() || null }} className="size-16 shrink-0 rounded-md" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[15px] font-semibold">{nameFa || "اسم کالا"}</span>
           <span className="block text-xs text-muted-foreground">
@@ -338,7 +331,9 @@ function ItemSheet({ item, onClose }: { item: AdminShopItem | null; onClose: () 
 
       <fieldset className="flex flex-col gap-3 border-t border-line pt-3.5">
         <legend className="sr-only">ظاهر کالا</legend>
-        <TextField label="لینک عکس (اختیاری؛ از طرح رنگی جلوتره)" value={imageUrl} onChange={setImageUrl} dir="ltr" />
+        {/* shortcut: the backend only has a banner upload (`banners/images`); it returns a plain link, so the shop reuses it until a shop one exists */}
+        <ImageField label="عکس کالا (اختیاری)" hint="مربعی بهتر میشینه." value={imageUrl || undefined} onChange={(v) => setImageUrl(v ?? "")} upload={upload.mutateAsync} />
+        <TextField label="یا لینک عکس" value={imageUrl} onChange={(v) => setImageUrl(v.trim())} dir="ltr" />
         <div className="grid grid-cols-2 gap-2">
           <ColorField label="رنگ اصلی" value={primary} onChange={setPrimary} />
           <ColorField label="رنگ دوم" value={secondary} onChange={setSecondary} />

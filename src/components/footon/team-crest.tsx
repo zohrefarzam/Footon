@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { cn } from "@/lib/utils";
+import { LogoImage } from "./logo-image";
 
 const sizes = {
   /** Shield only, no code: for dense rows that print the team name beside it. */
@@ -35,8 +36,7 @@ export function TeamCrest({
   if (logo && !broken) {
     return (
       <span className={cn("inline-flex shrink-0 items-center justify-center", sizes[size], className)}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={logo} alt="" loading="lazy" onError={() => setBroken(true)} className="size-full object-contain" />
+        <LogoImage src={logo} onError={() => setBroken(true)} className="size-full" />
       </span>
     );
   }

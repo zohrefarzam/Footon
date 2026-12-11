@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { BallSwitch } from "./ball-switch";
 import { PageLoader } from "./page-loader";
 import { LiveDot } from "./live";
+import { LogoImage } from "./logo-image";
 import { useDebounced } from "./favourite-clubs";
 import { MatchRow } from "./match-row";
 import { formatNumber } from "@/lib/format";
@@ -33,8 +34,7 @@ const sort = (list: Match[]) =>
 function CompetitionLogo({ src }: { src: string }) {
   const [broken, setBroken] = useState(false);
   if (broken) return null;
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt="" loading="lazy" onError={() => setBroken(true)} className="size-5 shrink-0 object-contain" />;
+  return <LogoImage src={src} onError={() => setBroken(true)} className="size-5 shrink-0" />;
 }
 
 function Group({ title, code, logo, list }: { title: string; code?: string; logo?: string; list: Match[] }) {

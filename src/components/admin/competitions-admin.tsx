@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { ChevronRight, Search, Trophy, X } from "lucide-react";
 
+import { LogoImage } from "@/components/footon/logo-image";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -24,8 +25,7 @@ function CompLogo({ src }: { src: string | null }) {
   return (
     <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line-strong bg-surface-2 p-1.5">
       {src && !broken ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt="" loading="lazy" onError={() => setBroken(true)} className="size-full object-contain" />
+        <LogoImage src={src} onError={() => setBroken(true)} className="size-full" />
       ) : (
         <Trophy className="size-4 text-muted-foreground" aria-hidden="true" />
       )}
@@ -127,7 +127,7 @@ function Row({ comp: c, onEdit }: { comp: AdminCompetition; onEdit: () => void }
   const toggle = (isEnabled: boolean) =>
     configure.mutate(
       { id: c.id, isEnabled, priority: c.priority },
-      { onSuccess: () => notify(isEnabled ? "لیگ روشن شد" : "لیگ خاموش شد"), onError: (e) => notify(adminErrorText(e)) },
+      { onSuccess: () => notify(isEnabled ? "لیگ روشن شد" : "لیگ خاموش شد") },
     );
   const label = c.persianName ?? c.name;
   const dim = !c.isEnabled && "opacity-55";

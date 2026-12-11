@@ -42,7 +42,7 @@ export const usePromos = () =>
           href: b.href,
           external: b.isExternal,
           colors: [b.colors[0], b.colors[1], b.colors[2]],
-          image: b.image || undefined,
+          background: b.image || undefined,
           art: "none",
         })),
   });

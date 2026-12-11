@@ -23,7 +23,7 @@ const Banners = z.array(
   }),
 );
 
-/** The published banners (`/api/admin/public/banners`) as Home's `Promo`s; one without its three colours is skipped. */
+/** The published banners (`/api/admin/public/banners` (open to players, no admin cookie)) as Home's `Promo`s; one without its three colours is skipped. */
 export const usePromos = () =>
   useQuery({
     queryKey: ["promos"],

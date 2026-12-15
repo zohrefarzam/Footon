@@ -477,6 +477,15 @@ export const onboarding = {
     /** Points for a right call. Calls earn points; coins come from missions and play. */
     reward: 50,
   },
+  /** The pre-match prediction demo: one upcoming fixture. */
+  match: {
+    home: { code: "LIV", name: "لیورپول", colors: ["#C8102E", "#F6EB61"] } satisfies Team,
+    away: { code: "MCI", name: "منچسترسیتی", colors: ["#6CABDD", "#1C2C5B"] } satisfies Team,
+    kickoff: "۲۱:۳۰",
+    day: "امشب",
+  },
+  /** The challenge demo: a friend's invite on that fixture. */
+  challenge: { from: "سارا", name: "رفقای جمعه", entry: 500, players: ["س", "ع", "م"] },
   /** The next three starter missions, shown as the numbered row. */
   steps: [
     { title: "یک پیش‌بینی کن", coins: 1000 },

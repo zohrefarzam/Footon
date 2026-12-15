@@ -2,21 +2,22 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowRight, Check, ChevronLeft, X } from "lucide-react";
 
 import { Coin, CoinBadge } from "@/components/footon/coin";
 import { NumberTicker } from "@/components/footon/number-ticker";
 import { useSplashDone } from "@/components/footon/splash-gate";
+import { LeagueBadge } from "@/components/footon/league-badge";
+import { PitchMarkings } from "@/components/footon/pitch-markings";
 import { TeamCrest } from "@/components/footon/team-crest";
+import { Avatar, AvatarFallback, AvatarGroup } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { Team } from "@/lib/mock-data";
 import { useClubs, useSaveClubs } from "@/lib/profile/api";
-import { gamificationKeys } from "@/lib/gamification/queries";
 import { cn } from "@/lib/utils";
+import { payout, POINTS_PER_RIGHT_CALL, splitPool, STAKE_STEPS } from "@/lib/economy";
 import { formatMinute, formatNumber, formatPercent, formatSigned } from "@/lib/format";
 
 type Sample = {
@@ -32,12 +33,14 @@ type Sample = {
 export type OnboardingData = {
   startingCoins: number;
   sample: Sample;
+  match: { home: Team; away: Team; kickoff: string; day: string };
+  challenge: { from: string; name: string; entry: number; players: string[] };
   /** The next starter missions and what each pays. */
   steps: { title: string; coins: number }[];
   clubs: Team[];
 };
 
-const STEPS = 3;
+const STEPS = 5;
 const spring = { type: "spring", stiffness: 380, damping: 30 } as const;
 
 /** Read by `src/proxy.ts`: once set, `/` stops redirecting here. */
@@ -49,6 +52,9 @@ export function OnboardingFlow({ data, after = "/" }: { data: OnboardingData; /*
   const ready = useSplashDone();
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState(1);
+  const [pick, setPick] = useState<string | null>(null);
+  const [stake, setStake] = useState<number>(STAKE_STEPS[1]);
+  const [joined, setJoined] = useState(false);
   const [answer, setAnswer] = useState<"yes" | "no" | null>(null);
   const [clubs, setClubs] = useState<string[]>([]);
   const [claimed, setClaimed] = useState(false);
@@ -56,8 +62,6 @@ export function OnboardingFlow({ data, after = "/" }: { data: OnboardingData; /*
   const live = !!process.env.NEXT_PUBLIC_GAMIFICATION_API;
   const directory = useClubs(live);
   const saveClubs = useSaveClubs(directory.data?.idOf ?? {});
-  const router = useRouter();
-  const qc = useQueryClient();
   const reduce = useReducedMotion();
 
   const go = (to: number) => {
@@ -70,15 +74,14 @@ export function OnboardingFlow({ data, after = "/" }: { data: OnboardingData; /*
     markOnboarded();
     // with a backend the wallet service pays the starter coins (POST /api/wallet/onboarding/claim);
     // a repeat or a failure never blocks onboarding, and the animation never waits longer than it has to
+    // the timeout keeps a slow wallet call from holding the player on this screen
     const paid = live
-      ? fetch("/api/wallet/onboarding/claim", { method: "POST" })
-          .then(() => qc.invalidateQueries({ queryKey: gamificationKeys.progress }))
-          .catch(() => {})
+      ? fetch("/api/wallet/onboarding/claim", { method: "POST", signal: AbortSignal.timeout(6000) }).catch(() => {})
       : Promise.resolve();
     await Promise.all([paid, new Promise((r) => setTimeout(r, reduce ? 300 : 1500))]);
-    // the client router may still hold the old "/ → /welcome" redirect: refresh drops it before we leave
-    router.refresh();
-    router.replace(after);
+    // a full load, not router.replace: the client router keeps the old "/ → /welcome" redirect and
+    // bounces back here (the splash plays again; that's the price of landing on Home for sure)
+    window.location.replace(after);
   };
 
   // right to left: the next step comes in from the left (the reading direction), the last one leaves to the right
@@ -136,8 +139,10 @@ export function OnboardingFlow({ data, after = "/" }: { data: OnboardingData; /*
               transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
               className="flex flex-1 flex-col"
             >
-              {step === 0 && <TryStep sample={data.sample} answer={answer} onAnswer={setAnswer} />}
-              {step === 1 && (
+              {step === 0 && <PredictStep match={data.match} pick={pick} onPick={setPick} stake={stake} onStake={setStake} />}
+              {step === 1 && <ChallengeStep challenge={data.challenge} match={data.match} joined={joined} onJoin={() => setJoined(true)} />}
+              {step === 2 && <TryStep sample={data.sample} answer={answer} onAnswer={setAnswer} />}
+              {step === 3 && (
                 <ClubsStep
                   clubs={live ? (directory.data?.teams ?? []) : data.clubs}
                   searchable={live}
@@ -146,32 +151,32 @@ export function OnboardingFlow({ data, after = "/" }: { data: OnboardingData; /*
                   onToggle={(code) => setClubs((s) => (s.includes(code) ? s.filter((c) => c !== code) : [...s, code]))}
                 />
               )}
-              {step === 2 && <ClaimStep coins={data.startingCoins} steps={data.steps} claimed={claimed} />}
+              {step === 4 && <ClaimStep coins={data.startingCoins} steps={data.steps} claimed={claimed} />}
             </motion.div>
           )}
         </AnimatePresence>
 
         {/* footer: one action per step */}
         <footer className="mt-6 flex flex-col items-center gap-4">
-          {step === 0 &&
-            (answer ? (
-              <ArrowCta onClick={() => go(1)}>ادامه</ArrowCta>
+          {step < 3 &&
+            ([pick !== null, joined, answer !== null][step] ? (
+              <ArrowCta onClick={() => go(step + 1)}>ادامه</ArrowCta>
             ) : (
-              <Button variant="secondary" size="lg" className="w-full" onClick={() => go(1)}>
+              <Button variant="secondary" size="lg" className="w-full" onClick={() => go(step + 1)}>
                 ادامه
               </Button>
             ))}
-          {step === 1 && (
+          {step === 3 && (
             <ArrowCta
               onClick={() => {
                 if (live && clubs.length) saveClubs(clubs);
-                go(2);
+                go(4);
               }}
             >
               {clubs.length ? `دنبال کردن ${formatNumber(clubs.length)} باشگاه` : "ادامه"}
             </ArrowCta>
           )}
-          {step === 2 && (
+          {step === 4 && (
             <ArrowCta onClick={claim} disabled={claimed} done={claimed}>
               {claimed ? "سکه‌ها گرفته شد" : `گرفتن ${formatNumber(data.startingCoins)} سکه`}
             </ArrowCta>
@@ -223,17 +228,25 @@ function ArrowCta({
   );
 }
 
-function Headline({ title, sub }: { title: string; sub: string }) {
+function Headline({ title, sub, step, label }: { title: string; sub: string; step: number; label: string }) {
   return (
-    <h1 className="text-[30px] leading-[1.35] font-extrabold text-balance">
-      {title}
-      <br />
-      <span className="text-muted-foreground">{sub}</span>
-    </h1>
+    <div className="mt-6">
+      <p className="text-[13px] font-semibold text-muted-foreground">
+        {formatNumber(step)} از {formatNumber(STEPS)} • {label}
+      </p>
+      <h1 className="mt-1.5 text-[30px] leading-[1.35] font-extrabold text-balance">
+        {title}
+        <br />
+        <span className="text-muted-foreground">{sub}</span>
+      </h1>
+    </div>
   );
 }
 
-/* ---------- Step 1: answer one real question ---------- */
+/** The floodlit pitch each demo plays on (a hero canvas: the one place onboarding uses pitch texture). */
+const STAGE = "relative isolate mt-3 flex flex-1 items-center justify-center overflow-hidden rounded-3xl border border-line floodlight px-5 py-7";
+
+/* ---------- Step 3: answer a live question ---------- */
 
 function TryStep({ sample, answer, onAnswer }: { sample: Sample; answer: "yes" | "no" | null; onAnswer: (a: "yes" | "no") => void }) {
   const [resolved, setResolved] = useState(answer !== null);
@@ -250,11 +263,8 @@ function TryStep({ sample, answer, onAnswer }: { sample: Sample; answer: "yes" |
   return (
     <div className="flex flex-1 flex-col">
       {/* the dealt stack, on a dotted canvas that fades at the edges */}
-      <div className="relative -mx-5 flex flex-1 items-center justify-center px-8 py-8">
-        <div
-          aria-hidden="true"
-          className="bg-dots absolute inset-0 [mask-image:radial-gradient(ellipse_at_center,black_35%,transparent_72%)]"
-        />
+      <div className={STAGE}>
+        <PitchMarkings variant="none" corners className="-z-10" />
         <div className="relative w-full max-w-[300px]">
           <motion.div
             aria-hidden="true"
@@ -384,7 +394,7 @@ function TryStep({ sample, answer, onAnswer }: { sample: Sample; answer: "yes" |
         </div>
       </div>
 
-      <Headline title="لحظهٔ بعدی را پیش‌بینی کن." sub="زودتر از دوستانت." />
+      <Headline step={3} label="وسط بازی" title="وسط بازی، سؤال زنده." sub="زودتر از دوستانت جواب بده." />
       <p className="mt-3 text-[15px] text-muted-foreground">
         {resolved
           ? right
@@ -396,7 +406,188 @@ function TryStep({ sample, answer, onAnswer }: { sample: Sample; answer: "yes" |
   );
 }
 
-/* ---------- Step 2: pick clubs ---------- */
+/* ---------- Step 1: a pre-match prediction with a stake ---------- */
+
+const chip = (on: boolean) =>
+  cn(
+    "flex h-11 min-w-0 items-center justify-center rounded-md border px-2 text-sm font-semibold outline-none transition-[transform,background-color,border-color] duration-200 ease-spring active:scale-95 focus-visible:ring-[3px] focus-visible:ring-ring/60",
+    on ? "border-primary-line bg-primary-soft text-primary" : "border-line-strong bg-surface-3 hover:bg-surface-4",
+  );
+
+function Side({ team }: { team: Team }) {
+  return (
+    <span className="flex min-w-0 flex-col items-center gap-2">
+      <TeamCrest code={team.code} colors={team.colors} logo={team.logo} size="xl" />
+      <span className="w-full truncate text-center text-[14px] font-semibold">{team.name}</span>
+    </span>
+  );
+}
+
+function PredictStep({
+  match,
+  pick,
+  onPick,
+  stake,
+  onStake,
+}: {
+  match: OnboardingData["match"];
+  pick: string | null;
+  onPick: (p: string) => void;
+  stake: number;
+  onStake: (s: number) => void;
+}) {
+  const options = [
+    { value: "1", label: match.home.name },
+    { value: "X", label: "مساوی" },
+    { value: "2", label: match.away.name },
+  ];
+  return (
+    <div className="flex flex-1 flex-col">
+      <div className={STAGE}>
+        <PitchMarkings variant="centre" className="-z-10" />
+        <section aria-label="پیش‌بینی نمونه" className="w-full rounded-2xl border border-line-raised bg-surface-2 p-4 shadow-[0_24px_48px_-20px_rgb(0_0_0/0.9)]">
+          <p className="text-center text-[12px] font-medium text-muted-foreground">نمونه • سکه‌ای کم نمیشه</p>
+          <div className="relative isolate mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+            {/* each side's colours pooled behind its crest (home on the right in RTL), like the Home match hero */}
+            <span
+              aria-hidden="true"
+              className="absolute -inset-x-4 -inset-y-3 -z-10"
+              style={{
+                backgroundImage: `radial-gradient(45% 60% at 84% 45%, ${match.home.colors?.[0] ?? "#ffffff"}2e, transparent 70%), radial-gradient(45% 60% at 16% 45%, ${match.away.colors?.[0] ?? "#ffffff"}2e, transparent 70%)`,
+              }}
+            />
+            <Side team={match.home} />
+            <span className="flex flex-col items-center">
+              <span className="font-display text-[22px] leading-none font-bold">{match.kickoff}</span>
+              <span className="mt-1 text-[12px] text-muted-foreground">{match.day}</span>
+            </span>
+            <Side team={match.away} />
+          </div>
+
+          <p className="mt-4 text-[13px] font-medium text-muted-foreground" id="ob-pick">کی می‌بره؟</p>
+          <div role="group" aria-labelledby="ob-pick" className="mt-2 grid grid-cols-3 gap-2">
+            {options.map((o) => (
+              <button key={o.value} type="button" aria-pressed={pick === o.value} onClick={() => onPick(o.value)} className={chip(pick === o.value)}>
+                <span className="truncate">{o.label}</span>
+              </button>
+            ))}
+          </div>
+
+          <p className="mt-4 text-[13px] font-medium text-muted-foreground" id="ob-stake">چقدر سکه می‌ذاری؟</p>
+          <div role="group" aria-labelledby="ob-stake" className="mt-2 grid grid-cols-3 gap-2">
+            {STAKE_STEPS.slice(0, 3).map((n) => (
+              <button key={n} type="button" aria-pressed={stake === n} onClick={() => onStake(n)} className={chip(stake === n)}>
+                <span className="font-display">{formatNumber(n)}</span>
+                <Coin className="ms-1 size-3.5 text-[7px]" />
+              </button>
+            ))}
+          </div>
+
+          <p className="mt-4 border-t border-line pt-3 text-[13px] text-muted-foreground" aria-live="polite">
+            {pick ? (
+              <>
+                اگه درست دربیاد: <span className="font-display text-[15px] font-bold text-live">{formatNumber(payout(stake))} سکه</span> و{" "}
+                <span className="font-display text-[15px] font-bold text-foreground">{formatSigned(POINTS_PER_RIGHT_CALL)} امتیاز</span>
+              </>
+            ) : (
+              "یکی را انتخاب کن تا ببینی چقدر می‌بری."
+            )}
+          </p>
+        </section>
+      </div>
+
+      <Headline step={1} label="قبل از بازی" title="قبل از بازی، پیش‌بینی کن." sub="درست دربیاد، دوبرابر می‌بری." />
+      <p className="mt-3 text-[15px] text-muted-foreground">تا سوت شروع می‌تونی عوضش کنی. امتیازِ پیش‌بینی‌های درست رتبه‌ات را می‌سازه.</p>
+    </div>
+  );
+}
+
+/* ---------- Step 2: join a friend's challenge ---------- */
+
+function ChallengeStep({
+  challenge,
+  match,
+  joined,
+  onJoin,
+}: {
+  challenge: OnboardingData["challenge"];
+  match: OnboardingData["match"];
+  joined: boolean;
+  onJoin: () => void;
+}) {
+  const players = challenge.players.length + (joined ? 1 : 0);
+  const prize = splitPool(challenge.entry, players).payouts[0];
+  return (
+    <div className="flex flex-1 flex-col">
+      <div className={STAGE}>
+        <PitchMarkings variant="box" className="-z-10" />
+        <section aria-label="دعوت نمونه به چالش" className="w-full rounded-2xl border border-line-raised bg-surface-2 p-4 shadow-[0_24px_48px_-20px_rgb(0_0_0/0.9)]">
+          <div className="flex items-center gap-3">
+            <LeagueBadge name={challenge.name} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[17px] font-bold">{challenge.name}</p>
+              <p className="text-[12px] text-muted-foreground">
+                {challenge.from} دعوتت کرده • {match.home.name} و {match.away.name}
+              </p>
+            </div>
+          </div>
+
+          <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-3 text-center">
+            <div>
+              <dt className="text-[12px] text-muted-foreground">ورودی</dt>
+              <dd className="mt-1 flex items-center justify-center gap-1 font-display text-[17px] font-bold text-live">
+                {formatNumber(challenge.entry)}
+                <Coin className="size-3.5 text-[7px]" />
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[12px] text-muted-foreground">بازیکن‌ها</dt>
+              <dd className="mt-1 flex justify-center">
+                <AvatarGroup>
+                  {challenge.players.map((p, i) => (
+                    <Avatar key={i} className="size-6">
+                      <AvatarFallback className="text-[10px]">{p}</AvatarFallback>
+                    </Avatar>
+                  ))}
+                  {joined && (
+                    <Avatar className="size-6">
+                      <AvatarFallback className="bg-primary text-[10px] text-primary-foreground">تو</AvatarFallback>
+                    </Avatar>
+                  )}
+                </AvatarGroup>
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[12px] text-muted-foreground">جایزهٔ نفر اول</dt>
+              <dd className="mt-1 flex items-center justify-center gap-1 font-display text-[17px] font-bold text-live">
+                {formatNumber(prize)}
+                <Coin className="size-3.5 text-[7px]" />
+              </dd>
+            </div>
+          </dl>
+
+          <div className="mt-4" aria-live="polite">
+            {joined ? (
+              <p className="flex items-center gap-2 rounded-md border border-primary-line bg-primary-soft px-3 py-2.5 text-[14px] font-semibold text-primary">
+                <Check className="size-4 shrink-0" strokeWidth={3} aria-hidden="true" />
+                اومدی توی چالش. حالا پیش‌بینی‌هات را بکن.
+              </p>
+            ) : (
+              <Button size="lg" className="h-12 w-full text-base font-bold" onClick={onJoin}>
+                بپیوند • {formatNumber(challenge.entry)} سکه
+              </Button>
+            )}
+          </div>
+        </section>
+      </div>
+
+      <Headline step={2} label="چالش" title="با دوستانت چالش بذار." sub="هر کی بیشتر درست بگه، جایزه را می‌بره." />
+      <p className="mt-3 text-[15px] text-muted-foreground">از تب چالش‌ها چالش خودت را بساز و لینکش را توی تلگرام بفرست.</p>
+    </div>
+  );
+}
+
+/* ---------- Step 4: pick clubs ---------- */
 
 const SHOWN = 12;
 
@@ -419,8 +610,8 @@ function ClubsStep({
   // a long directory: show a dozen, and let search find the rest
   const clubs = searchable ? all.filter((c) => !q || c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q)).slice(0, SHOWN) : all;
   return (
-    <div className="flex flex-1 flex-col pt-6">
-      <Headline title="طرفدار کدام تیمی؟" sub="بازی‌هاشون اول میاد." />
+    <div className="flex flex-1 flex-col">
+      <Headline step={4} label="تیم‌هات" title="طرفدار کدام تیمی؟" sub="بازی‌هاشون اول میاد." />
       <p className="mt-3 text-[15px] text-muted-foreground">هر چندتا دوست داری انتخاب کن. هر وقت خواستی می‌تونی عوضشون کنی.</p>
 
       {searchable && (
@@ -479,17 +670,14 @@ function ClubsStep({
   );
 }
 
-/* ---------- Step 3: claim the starting stack ---------- */
+/* ---------- Step 5: claim the starting stack ---------- */
 
 function ClaimStep({ coins, steps, claimed }: { coins: number; steps: { title: string; coins: number }[]; claimed: boolean }) {
   const reduce = useReducedMotion();
   return (
     <div className="flex flex-1 flex-col">
-      <div className="relative -mx-5 flex flex-1 flex-col items-center justify-center py-8">
-        <div
-          aria-hidden="true"
-          className="bg-dots absolute inset-0 [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_70%)]"
-        />
+      <div className={cn(STAGE, "flex-col")}>
+        <PitchMarkings variant="centre" className="-z-10" />
         {/* a short stack of coins, dealt from below */}
         <div className="relative h-[132px] w-[132px]" aria-hidden="true">
           {[2, 1, 0].map((n) => (
@@ -516,7 +704,7 @@ function ClaimStep({ coins, steps, claimed }: { coins: number; steps: { title: s
         <p className="relative mt-1 text-[13px] font-medium text-muted-foreground">اولین مأموریت: باشگاه‌هایت را انتخاب کردی</p>
       </div>
 
-      <Headline title="اولین سکه‌هایت." sub="تا آخر هفته کلی سکهٔ دیگه هم داری." />
+      <Headline step={5} label="هدیهٔ شروع" title="اولین سکه‌هایت." sub="تا آخر هفته کلی سکهٔ دیگه هم داری." />
 
       <ol className="mt-5 grid grid-cols-3 gap-3 border-t border-line pt-4">
         {steps.map((s, i) => (

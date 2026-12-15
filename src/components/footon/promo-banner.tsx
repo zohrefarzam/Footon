@@ -81,8 +81,14 @@ export function PromoBanner({ promo: p, slot, className }: { promo: Promo; slot:
       {p.background && (
         <span aria-hidden="true" className="absolute inset-0 -z-10">
           <Image src={p.background} alt="" fill unoptimized sizes="430px" className="object-cover" />
-          {/* flat veil in the ground colour keeps the ink readable on any photo */}
-          <span className="absolute inset-0 opacity-65" style={{ background: ground }} />
+          {/* legibility scrim in the ground colour: dense behind the text (start side,
+              right in RTL), clearing toward the end so the photo shows */}
+          <span
+            className="absolute inset-0"
+            style={{
+              background: `linear-gradient(to left, color-mix(in srgb, ${ground} 82%, transparent) 0%, color-mix(in srgb, ${ground} 65%, transparent) 45%, color-mix(in srgb, ${ground} 20%, transparent) 100%)`,
+            }}
+          />
         </span>
       )}
       {/* one quiet accent band along the bottom, in the banner's colour */}

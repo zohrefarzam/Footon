@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 
 import { getJson } from "@/lib/api/get";
+import { dateKey } from "@/lib/football/fixtures";
 import { ApiError } from "@/lib/gamification/api/client";
 import { newIdempotencyKey } from "@/lib/gamification/outbox";
 import type { Prediction, PredictionType } from "@/lib/predictions";
@@ -166,9 +167,8 @@ export const picksOf = (item: MyPredictionsData["items"][number]): Prediction[] 
   });
 
 const OpenMatches = z.array(
-  z.object({ id: z.string(), homeTeam: TEAM, awayTeam: TEAM, kickoffUtc: z.string(), status: z.string() }),
+  z.object({ id: z.string(), homeTeam: TEAM, awayTeam: TEAM, kickoffUtc: z.string(), status: z.string(), boost: n.nullish() }),
 );
-const Boost = z.object({ boost: n });
 
 const Markets = z.object({
   open: z.boolean(),
@@ -190,22 +190,15 @@ export const useMarkets = (matchId: string) =>
     },
   });
 
-/** How many of the nearest open matches are checked for a boost (one markets call each). */
-const BIG_CHECKED = 10;
-
-/**
- * Tonight's big matches: the nearest open matches whose markets carry a boost.
- * The boost only lives on a match's markets, so each candidate is asked.
- */
+/** Hot matches: today's open matches with a boost, biggest boost first, then soonest kickoff. */
 export function useBigMatches(today: string | null) {
   return useQuery({
     queryKey: ["predictions", "big", today],
     enabled: !!today,
     staleTime: 5 * 60_000,
     queryFn: async () => {
-      const open = (await getJson("predictions/matches/open", OpenMatches)).toSorted((a, b) => a.kickoffUtc.localeCompare(b.kickoffUtc)).slice(0, BIG_CHECKED);
-      const boosts = await Promise.all(open.map((m) => getJson(`predictions/matches/${m.id}/markets`, Boost).then((b) => b.boost > 1, () => false)));
-      return open.filter((_, i) => boosts[i]);
+      const open = await getJson("predictions/matches/open", OpenMatches);
+      return open.filter((m) => m.boost! > 1 && dateKey(new Date(m.kickoffUtc)) === today).toSorted((a, b) => b.boost! - a.boost! || a.kickoffUtc.localeCompare(b.kickoffUtc));
     },
   });
 }

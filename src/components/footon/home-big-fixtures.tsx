@@ -30,7 +30,7 @@ export function HomeBigFixtures() {
           className="border-b border-line ps-4 pe-3 pt-3.5 pb-3"
         />
         {data.map((m) => (
-          <MatchRow key={m.id} match={toServiceMatch(m, today!, true)} showBoost={false} href={`/match/${m.id}`} />
+          <MatchRow key={m.id} match={toServiceMatch(m, today!, m.boost!)} href={`/match/${m.id}`} />
         ))}
       </section>
     </Card>

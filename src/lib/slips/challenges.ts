@@ -54,7 +54,7 @@ const Detail = z.object({
 const Invites = z.object({ count: n, items: List });
 
 export function toChallenge(c: Card, today: string): ChallengeWithMatch {
-  const match = toServiceMatch(c.match, today, !!c.boost && c.boost > 1);
+  const match = toServiceMatch(c.match, today, c.boost ?? 0);
   const status: Challenge["status"] = c.joined
     ? c.status === "Settled"
       ? "finished"

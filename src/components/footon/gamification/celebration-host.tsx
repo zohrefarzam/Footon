@@ -20,10 +20,10 @@ import { XpGainBurst } from "./xp-gain-burst";
 
 /** How long each non-blocking moment stays before the next one plays (ms). */
 export const HOLD: Record<Exclude<Celebration["kind"], "levelUp">, number> = {
-  xp: 3200,
-  streak: 3000,
-  badge: 2800,
-  quest: 2200,
+  xp: 5000,
+  streak: 5500,
+  badge: 6500,
+  quest: 5500,
 };
 
 export function announcement(c: Celebration, config: GamificationConfig | undefined): string {

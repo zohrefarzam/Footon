@@ -11,7 +11,7 @@ import { LeagueChat } from "@/components/footon/league-chat";
 import { MatchCentre, type MatchSection } from "@/components/footon/match-centre";
 import { poolLine } from "@/components/footon/match-tables";
 import { CompactScore, MatchScoreboard } from "@/components/footon/match-scoreboard";
-import { RealPredict } from "@/components/footon/real-match";
+import { RealPredict, RealPreMatch } from "@/components/footon/real-match";
 import { Standings } from "@/components/footon/standings";
 import { Card } from "@/components/ui/card";
 import { dateKey } from "@/lib/football/fixtures";
@@ -108,6 +108,7 @@ export function RealChallenge({ id }: { id: string }) {
     { value: "predict", label: "پیش‌بینی", content: predictTab },
     ...(inLeague ? [{ value: "chat", label: "چت", content: <RealChat card={data.card} closes={m.status === "upcoming" ? "شروع بازی" : "دقیقهٔ ۹۰"} /> }] : []),
     ...(managing ? [] : [leagueSection]),
+    { value: "preview", label: "پیش از بازی", content: <RealPreMatch id={m.id} today={today} /> },
   ];
 
   return (

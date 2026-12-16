@@ -57,7 +57,7 @@ export type Match = {
    * A big match: every coin a right prediction wins pays back this many times
    * over (shown as the amber "2x" boost). Points are never boosted here.
    */
-  boost?: 2;
+  boost?: number;
   /** Live: how many of tonight's questions have been asked so far. */
   progress?: { asked: number; total: number };
   /** How the crowd called the result, in %, the most-called score and how many voted. */

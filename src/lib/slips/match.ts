@@ -17,7 +17,7 @@ export type ServiceMatch = {
   awayGoals?: number | null;
 };
 
-export function toServiceMatch(m: ServiceMatch, today: string, boost = false): Match {
+export function toServiceMatch(m: ServiceMatch, today: string, boost = 0): Match {
   const at = new Date(m.kickoffUtc);
   const offset = Math.round((Date.parse(`${dateKey(at)}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / DAY);
   const status: Match["status"] = m.status === "Finished" ? "finished" : m.status === "Live" ? "live" : "upcoming";
@@ -32,6 +32,6 @@ export function toServiceMatch(m: ServiceMatch, today: string, boost = false): M
     day: offset === 0 ? undefined : dayLabel(offset, today),
     caption: "",
     competition: "",
-    ...(boost ? { boost: 2 as const } : {}),
+    ...(boost > 1 ? { boost } : {}),
   };
 }

@@ -99,6 +99,26 @@ export function RealPredict({ m, inChallenge = false }: { m: Match; inChallenge?
   );
 }
 
+function PreMatch({ m }: { m: Match }) {
+  return (
+    <>
+      {m.preview?.venue.name && <MatchInfo match={m} preview={m.preview} />}
+      {m.h2h && <HeadToHead h2h={m.h2h} home={m.home.name} away={m.away.name} />}
+      {m.preview && (m.preview.form.home.length > 0 || m.preview.form.away.length > 0) && <TeamForm home={m.home} away={m.away} form={m.preview.form} />}
+    </>
+  );
+}
+
+/** The pre-match tab on its own (a challenge's page): fetches the match's bundle itself. */
+export function RealPreMatch({ id, today }: { id: string; today: string }) {
+  const { data, isError } = useMatchBundle(id);
+  if (isError) return <p className="rounded-xl border border-dashed border-line-strong px-4 py-6 text-center text-sm text-muted-foreground">الان نمی‌تونیم اطلاعات بازی را بیاریم.</p>;
+  if (!data) return <Skeleton className="h-48 w-full rounded-2xl" />;
+  const m = toMatchPage(data, today);
+  if (!m.preview && !m.h2h) return <p className="rounded-xl border border-dashed border-line-strong px-4 py-6 text-center text-sm text-muted-foreground">اطلاعات بازی نزدیک شروع اینجا میاد.</p>;
+  return <PreMatch m={m} />;
+}
+
 /** A match on backend data: scoreboard and the sections the backend can fill (facts, stats, line-ups, table, head to head, form). Predict is your slip. */
 export function RealMatch({ id }: { id: string }) {
   const today = useSyncExternalStore(noop, () => dateKey(new Date()), () => null);
@@ -128,21 +148,7 @@ export function RealMatch({ id }: { id: string }) {
       : []),
     ...(m.stats ? [{ value: "stats", label: "آمار", content: <MatchStats stats={m.stats} home={m.home.name} away={m.away.name} /> }] : []),
     ...(m.lineups ? [{ value: "lineups", label: "ترکیب", content: <MatchLineups home={m.home} away={m.away} lineups={m.lineups} events={m.events} /> }] : []),
-    ...(m.preview || m.h2h
-      ? [
-          {
-            value: "preview",
-            label: "پیش از بازی",
-            content: (
-              <>
-                {m.preview?.venue.name && <MatchInfo match={m} preview={m.preview} />}
-                {m.h2h && <HeadToHead h2h={m.h2h} home={m.home.name} away={m.away.name} />}
-                {m.preview && (m.preview.form.home.length > 0 || m.preview.form.away.length > 0) && <TeamForm home={m.home} away={m.away} form={m.preview.form} />}
-              </>
-            ),
-          },
-        ]
-      : []),
+    ...(m.preview || m.h2h ? [{ value: "preview", label: "پیش از بازی", content: <PreMatch m={m} /> }] : []),
     ...(m.table?.length ? [{ value: "table", label: "جدول", content: <MatchTable rows={m.table} playing={[m.home.code, m.away.code]} competition={m.competition} /> }] : []),
   ];
 

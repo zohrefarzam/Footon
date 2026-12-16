@@ -19,9 +19,10 @@ async function post(action: "otp" | "verify", body: object) {
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     });
-    return res.ok;
+    if (!res.ok) return null;
+    return (await res.json().catch(() => ({}))) as { hasRegistered?: boolean };
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -34,6 +35,8 @@ export function LoginForm() {
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
+  const [registered, setRegistered] = useState(true);
+  const [fullName, setFullName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // seconds until the code can be asked for again
@@ -48,8 +51,11 @@ export function LoginForm() {
   const resend = async () => {
     setBusy(true);
     setError(null);
-    if (await post("otp", { phoneNumber: toLatinDigits(phone).trim() })) setWait(RESEND_SECONDS);
-    else setError("کد ارسال نشد. دوباره امتحان کن.");
+    const data = await post("otp", { phoneNumber: toLatinDigits(phone).trim() });
+    if (data) {
+      setRegistered(data.hasRegistered !== false);
+      setWait(RESEND_SECONDS);
+    } else setError("کد ارسال نشد. دوباره امتحان کن.");
     setBusy(false);
   };
 
@@ -59,12 +65,22 @@ export function LoginForm() {
     setError(null);
     const phoneNumber = toLatinDigits(phone).trim();
     if (!sent) {
-      if (await post("otp", { phoneNumber })) {
+      const data = await post("otp", { phoneNumber });
+      if (data) {
+        setRegistered(data.hasRegistered !== false);
         setSent(true);
         setWait(RESEND_SECONDS);
       }
       else setError("کد ارسال نشد. شماره را چک کن و دوباره امتحان کن.");
-    } else if (await post("verify", { phoneNumber, code: toLatinDigits(code).trim() })) {
+    } else if (!registered && !fullName.trim()) {
+      setError("نام و نام خانوادگی لازمه.");
+    } else if (
+      await post("verify", {
+        phoneNumber,
+        code: toLatinDigits(code).trim(),
+        ...(registered ? {} : { fullName: fullName.trim() }),
+      })
+    ) {
       router.replace(after);
       router.refresh();
       return;
@@ -115,7 +131,20 @@ export function LoginForm() {
           required
         />
       </div>
-
+      {sent && !registered && (
+        <div className="animate-in-up flex flex-col gap-2">
+          <Label htmlFor="fullName">نام و نام خانوادگی</Label>
+          <Input
+            id="fullName"
+            autoComplete="name"
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            disabled={busy}
+            className="h-14 rounded-lg text-lg"
+            required
+          />
+        </div>
+      )}
       {sent && (
         <div className="animate-in-up flex flex-col gap-2">
           <Label htmlFor="code">کد تأیید</Label>
@@ -133,7 +162,7 @@ export function LoginForm() {
             autoFocus
           />
           <div className="flex items-center justify-between gap-2">
-            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => { setSent(false); setCode(""); setError(null); setWait(0); }}>
+            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => { setSent(false); setCode(""); setFullName(""); setRegistered(true); setError(null); setWait(0); }}>
               شماره را عوض کن
             </Button>
             <Button type="button" variant="ghost" size="sm" disabled={busy || wait > 0} onClick={resend}>
@@ -142,6 +171,8 @@ export function LoginForm() {
           </div>
         </div>
       )}
+
+
 
       <p role="alert" className="min-h-5 text-[13px] text-loss">
         {error}

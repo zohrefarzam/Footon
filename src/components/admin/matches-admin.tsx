@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { adminErrorText, type AdminMatch } from "@/lib/admin/api";
 import { MATCHES_PAGE_SIZE, useAdminMatches, useSetMatchBoost, useSignOutOn401, useTeamBadge } from "@/lib/admin/queries";
 import { useAdmin } from "@/lib/admin/store";
+import { jalaliDay, tehranTime } from "@/lib/jalali";
 import { formatBoost, formatNumber, toLatinDigits } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { AdminPage, Pagination } from "./kit";
@@ -39,17 +40,18 @@ const STATUS_FA: Record<string, string> = {
 const statusLabel = (s: string) => STATUS_FA[s.toLowerCase().replace(/[\s_-]/g, "")] ?? s;
 const isLive = (s: string) => ["live", "inplay", "halftime"].includes(s.toLowerCase().replace(/[\s_-]/g, ""));
 
-const dayFmt = new Intl.DateTimeFormat("fa-IR", { weekday: "short", day: "numeric", month: "long", timeZone: "Asia/Tehran" });
-const timeFmt = new Intl.DateTimeFormat("fa-IR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Tehran" });
+
+/** `kickoffUtc` is UTC, but the admin API can send it without a zone ("…T12:00:00"), which `Date` would read as local time. */
+const utc = (iso: string) => new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : `${iso}Z`);
 
 /** Kickoff in Tehran time, as the app's players see it. */
 function When({ iso }: { iso: string }) {
-  const d = new Date(iso);
+  const d = utc(iso);
   if (Number.isNaN(d.getTime())) return <span>—</span>;
   return (
     <>
-      <span className="block text-[14px]">{dayFmt.format(d)}</span>
-      <span className="block font-display text-xs font-bold text-muted-foreground">{timeFmt.format(d)}</span>
+      <span className="block text-[14px]">{jalaliDay(d)}</span>
+      <span className="block font-display text-xs font-bold text-muted-foreground">{tehranTime(d)}</span>
     </>
   );
 }
@@ -195,7 +197,7 @@ function Row({ match: m, onEdit }: { match: AdminMatch; onEdit: () => void }) {
         {/* phones fold time and status under the names */}
         <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground lg:hidden">
           <span>
-            {dayFmt.format(new Date(m.kickoffUtc))} • {timeFmt.format(new Date(m.kickoffUtc))}
+            {jalaliDay(utc(m.kickoffUtc))} • {tehranTime(utc(m.kickoffUtc))}
           </span>
           <StatusPill status={m.status} />
         </span>

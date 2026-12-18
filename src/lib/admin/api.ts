@@ -4,6 +4,7 @@
  * Every response is parsed here before the UI sees it. The int32 fields come as a number or a numeric string.
  */
 import { z } from "zod";
+import { UtcString } from "@/lib/utc";
 
 const int = z.coerce.number().int();
 
@@ -16,7 +17,7 @@ export const AdminAccount = z.object({
   permissions: z.array(z.string()),
   isActive: z.boolean(),
   mustChangePassword: z.boolean(),
-  createdAtUtc: z.string(),
+  createdAtUtc: UtcString,
 });
 export type AdminAccount = z.infer<typeof AdminAccount>;
 export const AdminAccounts = z.array(AdminAccount);
@@ -39,7 +40,7 @@ export const AuditAction = z.object({
   outcome: z.enum(AUDIT_OUTCOMES),
   error: z.string().nullable(),
   durationMs: int,
-  occurredAtUtc: z.string(),
+  occurredAtUtc: UtcString,
 });
 export type AuditAction = z.infer<typeof AuditAction>;
 export const AuditPage = z.object({ actions: z.array(AuditAction), nextAfterId: z.string().nullable() });
@@ -81,7 +82,7 @@ export const AdminMatch = z.object({
   competitionId: int,
   homeTeam: z.string(),
   awayTeam: z.string(),
-  kickoffUtc: z.string(),
+  kickoffUtc: UtcString,
   status: z.string(),
   /** The coin multiplier of a big match (2 = "2x"); null = an ordinary match. */
   boost: int.nullable(),
@@ -97,8 +98,8 @@ export const AdminUser = z.object({
   username: z.string(),
   phoneNumber: z.string().nullable(),
   email: z.string().nullable(),
-  registeredAtUtc: z.string(),
-  suspendedUntilUtc: z.string().nullable(),
+  registeredAtUtc: UtcString,
+  suspendedUntilUtc: UtcString.nullable(),
   suspensionReason: z.string().nullable(),
 });
 export type AdminUser = z.infer<typeof AdminUser>;
@@ -151,8 +152,8 @@ export const AdminShopItem = z.object({
   requiredLevel: int,
   isActive: z.boolean(),
   sortOrder: int,
-  addedAtUtc: z.string(),
-  updatedAtUtc: z.string(),
+  addedAtUtc: UtcString,
+  updatedAtUtc: UtcString,
 });
 export type AdminShopItem = z.infer<typeof AdminShopItem>;
 export const ShopPage = z.object({ items: z.array(AdminShopItem), page: int, pageSize: int, totalCount: int });

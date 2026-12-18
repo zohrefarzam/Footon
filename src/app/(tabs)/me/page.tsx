@@ -1,7 +1,8 @@
 import { FavouriteClubs } from "@/components/footon/favourite-clubs";
+import { FriendList } from "@/components/footon/friend-list";
 import { ProfileLive } from "@/components/footon/profile-live";
 import { ProfileView } from "@/components/footon/profile-view";
-import { clubDirectory, division, profile, recentForm } from "@/lib/mock-data";
+import { clubDirectory, division, friends, profile, recentForm } from "@/lib/mock-data";
 
 export default function MePage() {
   if (process.env.NEXT_PUBLIC_GAMIFICATION_API) return <ProfileLive />;
@@ -21,6 +22,7 @@ export default function MePage() {
       }}
       form={{ results: recentForm, wins, losses, voids: recentForm.length - wins - losses }}
       clubs={<FavouriteClubs clubs={clubDirectory} initial={profile.favoriteTeams} />}
+      friends={<FriendList friends={friends} />}
     />
   );
 }

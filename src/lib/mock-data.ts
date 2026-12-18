@@ -63,8 +63,8 @@ export type Match = {
   /** How the crowd called the result, in %, the most-called score and how many voted. */
   crowd?: { home: number; draw: number; away: number; topScore: [number, number]; votes: number };
   lineups?: { home: Lineup; away: Lineup };
-  /** Last meetings, from the home side's view. */
-  h2h?: { won: number; drawn: number; lost: number };
+  /** Last meetings, from the home side's view; `meetings` = the games themselves, newest first (backend only). */
+  h2h?: { won: number; drawn: number; lost: number; meetings?: H2HMeeting[] };
   /** The league table (the backend sends all of it; the mock only the rows around both teams). */
   table?: TableRow[];
   /** Pre-match facts for the Preview tab. */
@@ -74,9 +74,12 @@ export type Match = {
 };
 
 export type FormResult = "W" | "D" | "L";
+/** One past meeting of the two sides. `homeIsOurs`: that game's host is this match's host. */
+export type H2HMeeting = { at: string; home: string; away: string; score: [number, number]; homeIsOurs: boolean };
 export type MatchPreview = {
   venue: { name: string; city: string; capacity: number; surface: string };
-  weather: { tempC: number; sky: string };
+  /** Only when there is a real forecast: never a placeholder. */
+  weather?: { tempC: number; sky: string };
   referee: string;
   tv: string[];
   /** Last five league results, oldest first. */
@@ -708,6 +711,13 @@ export const people: Record<string, string> = {
   "پ": "پویا",
   "آ": "آریا",
 };
+
+/** Your friends on Profile's Friends tab (the backend's `GET /friends`). */
+export const friends: { id: string; username: string; name?: string; club?: { name: string; logo?: string } }[] = [
+  { id: "u-sara", username: "sara", name: "سارا", club: { name: "پرسپولیس" } },
+  { id: "u-reza", username: "reza_k", name: "رضا", club: { name: "استقلال" } },
+  { id: "u-nima", username: "nima90" },
+];
 
 export const profile = {
   name: "تو",

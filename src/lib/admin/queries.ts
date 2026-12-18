@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 
 import {
@@ -42,10 +41,10 @@ const noRetryOnAuth = (n: number, e: unknown) => n < 1 && !(e instanceof AdminAp
 
 /** A 401 from any admin call means the token is gone: back to the login, coming back here after. */
 export function useSignOutOn401(error: unknown) {
-  const router = useRouter();
   useEffect(() => {
-    if (error instanceof AdminApiError && error.code === "unauthorized") router.replace(`/admin/login?next=${encodeURIComponent(location.pathname)}`);
-  }, [error, router]);
+    // a full load (like signing out): no stale admin data stays in memory, and the soft navigation can't stall
+    if (error instanceof AdminApiError && error.code === "unauthorized") window.location.replace(`/admin/login?next=${encodeURIComponent(location.pathname)}`);
+  }, [error]);
 }
 
 export const isForbidden = (e: unknown) => e instanceof AdminApiError && e.code === "forbidden";

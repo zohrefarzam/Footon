@@ -7,6 +7,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
+import { UtcString } from "@/lib/utc";
 
 import type { Division } from "@/components/footon/division-card";
 import type { FriendsLeague } from "@/components/footon/leaderboard-board";
@@ -17,7 +18,7 @@ const n = z.coerce.number();
 
 const Me = z.object({
   week: z.string(),
-  endsAtUtc: z.string(),
+  endsAtUtc: UtcString,
   division: z.string(),
   rank: n.nullish(),
   of: n,

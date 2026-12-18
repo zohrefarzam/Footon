@@ -7,7 +7,7 @@ import { LiveDot } from "./live";
 import { StreakFlame } from "./streak";
 import { TeamCrest } from "./team-crest";
 import { formatBoost, formatMinute, formatNumber, formatSigned } from "@/lib/format";
-import { matchWhen } from "@/lib/dates";
+import { fixtureDay, matchWhen } from "@/lib/dates";
 
 /**
  * One-line fixture row, scoreboard style, inside a divided list Card (~60px):
@@ -94,7 +94,7 @@ export function MatchRow({
           ) : done ? (
             <span className="text-muted-foreground">پایان</span>
           ) : (
-            <span className="font-medium text-muted-foreground">{match.day ?? "امروز"}</span>
+            <span className="font-medium text-muted-foreground">{fixtureDay(match)}</span>
           )}
         </span>
       </span>

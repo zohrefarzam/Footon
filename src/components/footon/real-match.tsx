@@ -103,7 +103,7 @@ function PreMatch({ m }: { m: Match }) {
   return (
     <>
       {m.preview?.venue.name && <MatchInfo match={m} preview={m.preview} />}
-      {m.h2h && <HeadToHead h2h={m.h2h} home={m.home.name} away={m.away.name} />}
+      {m.h2h && <HeadToHead h2h={m.h2h} home={m.home} away={m.away} />}
       {m.preview && (m.preview.form.home.length > 0 || m.preview.form.away.length > 0) && <TeamForm home={m.home} away={m.away} form={m.preview.form} />}
     </>
   );

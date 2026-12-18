@@ -16,6 +16,17 @@ export function dayLabel(offset = 0, today = mockToday) {
   return dateFor(offset, today).toLocaleDateString("fa-IR", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
 }
 
+/** Short day for a fixture row: "دیروز" • "امروز" • "فردا" • "شنبه". */
+export function shortDay(offset = 0, today = mockToday) {
+  if (offset >= -1 && offset <= 1) return dayLabel(offset, today);
+  return dateFor(offset, today).toLocaleDateString("fa-IR", { weekday: "long", timeZone: "UTC" });
+}
+
+/** A fixture's own day label, or one worked out from its `dayOffset`. */
+export function fixtureDay(m: { day?: string; dayOffset?: number; today?: string }) {
+  return m.day ?? shortDay(m.dayOffset, m.today);
+}
+
 /** "سه‌شنبه ۱۳ آبان" */
 export function longDate(offset = 0) {
   return dateFor(offset).toLocaleDateString("fa-IR", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
@@ -32,8 +43,8 @@ export function kickoffISO(m: { kickoff?: string; dayOffset?: number }) {
 }
 
 /** A fixture's time in one short line: `۶۷'` live, `پایان` at full time, else `امروز 21:00` / `شنبه 13:30`. */
-export function matchWhen(m: { status: "live" | "upcoming" | "finished"; minute?: number; day?: string; kickoff?: string }) {
+export function matchWhen(m: { status: "live" | "upcoming" | "finished"; minute?: number; day?: string; dayOffset?: number; today?: string; kickoff?: string }) {
   if (m.status === "live") return formatMinute(m.minute ?? 0);
   if (m.status === "finished") return "پایان";
-  return `${m.day ?? "امروز"} ${m.kickoff ?? ""}`.trim();
+  return `${fixtureDay(m)} ${m.kickoff ?? ""}`.trim();
 }

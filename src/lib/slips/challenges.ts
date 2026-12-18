@@ -9,6 +9,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
+import { UtcString } from "@/lib/utc";
 
 import { getJson } from "@/lib/api/get";
 import { ApiError } from "@/lib/gamification/api/client";
@@ -39,7 +40,7 @@ const Card = z.object({
     homeTeam: z.object({ name: z.string(), logo: z.string().nullish() }),
     awayTeam: z.object({ name: z.string(), logo: z.string().nullish() }),
     status: z.string(),
-    kickoffUtc: z.string(),
+    kickoffUtc: UtcString,
     homeGoals: n.nullish(),
     awayGoals: n.nullish(),
   }),

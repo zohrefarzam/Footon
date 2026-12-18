@@ -3,6 +3,7 @@
  * parsed with Zod and adapted to the `Match` the lists already draw.
  */
 import { z } from "zod";
+import { UtcString } from "@/lib/utc";
 
 import type { Match } from "@/lib/mock-data";
 import { faTeamName } from "@/lib/team-names";
@@ -15,7 +16,7 @@ export const Fixture = z.object({
   competition: z.object({ id: n, name: z.string(), country: z.string().nullish(), countryCode: z.string().nullish(), logo: z.string().nullish() }),
   homeTeam: Team,
   awayTeam: Team,
-  kickoffUtc: z.string(),
+  kickoffUtc: UtcString,
   status: z.string(),
   score: z.object({ home: n, away: n }).nullish(),
   elapsed: n.nullish(),

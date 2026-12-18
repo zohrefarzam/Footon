@@ -72,7 +72,7 @@ function Groups({ list, empty }: { list: Match[]; empty: string }) {
   return (
     <>
       {comps.map((c) => (
-        <Group key={c} title={`${meta(c, list)?.country ?? ""} • ${c}`} code={meta(c, list)?.code} logo={list.find((m) => m.competition === c)?.competitionMeta?.logo} list={list.filter((m) => m.competition === c)} />
+        <Group key={c} title={c} code={meta(c, list)?.code} logo={list.find((m) => m.competition === c)?.competitionMeta?.logo} list={list.filter((m) => m.competition === c)} />
       ))}
     </>
   );

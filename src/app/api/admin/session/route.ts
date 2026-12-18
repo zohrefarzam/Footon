@@ -29,11 +29,11 @@ export async function POST(req: Request) {
   return Response.json({ mustChangePassword: login.mustChangePassword });
 }
 
-/** Sign out: tell the backend (best effort), then drop the cookie. */
+/** Sign out: drop the cookie, and tell the backend (best effort, at most 3 s, so a slow backend can't hold the button). */
 export async function DELETE() {
   const jar = await cookies();
   const token = jar.get(ADMIN_COOKIE)?.value;
-  if (token) await adminBackend("auth/logout", token, { method: "POST" }).catch(() => null);
   jar.delete(ADMIN_COOKIE);
+  if (token) await adminBackend("auth/logout", token, { method: "POST", signal: AbortSignal.timeout(3000) }).catch(() => null);
   return new Response(null, { status: 204 });
 }

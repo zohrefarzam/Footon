@@ -8,6 +8,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
+import { UtcString } from "@/lib/utc";
 
 import { getJson } from "@/lib/api/get";
 import { ApiError } from "@/lib/gamification/api/client";
@@ -22,7 +23,7 @@ const Question = z.object({
   total: n,
   text: z.string(),
   deadlineMinute: n,
-  closesAtUtc: z.string(),
+  closesAtUtc: UtcString,
   open: z.boolean(),
   status: z.string(),
   myAnswer: z.string().nullish(),

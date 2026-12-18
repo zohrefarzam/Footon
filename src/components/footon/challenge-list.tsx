@@ -18,7 +18,7 @@ import { LiveDot } from "./live";
 import { SectionHeading } from "./section-heading";
 import { SegmentedTabs } from "./segmented-tabs";
 import { formatNumber, matchup } from "@/lib/format";
-import { matchWhen } from "@/lib/dates";
+import { fixtureDay, matchWhen } from "@/lib/dates";
 
 const SEGMENTS = ["من ساختم", "دعوت شدم"] as const;
 type Segment = (typeof SEGMENTS)[number];
@@ -54,7 +54,7 @@ export function ChallengeRow({ c }: { c: ChallengeWithMatch }) {
   const expired = c.status === "expired";
   const ended = expired || c.status === "finished";
   // a row is tight: today's kickoff reads as just the time, like a fixtures list
-  const when = m.status === "upcoming" && (!m.day || m.day === "امروز") && m.kickoff ? m.kickoff : matchWhen(m);
+  const when = m.status === "upcoming" && fixtureDay(m) === "امروز" && m.kickoff ? m.kickoff : matchWhen(m);
   return (
     <Link
       href={challengeHref(c)}

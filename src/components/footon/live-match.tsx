@@ -150,7 +150,7 @@ export function LiveMatch({ match: m, league, backHref = "/" }: { match: Match; 
     ...(m.table
       ? [{ value: "table", label: "جدول", content: <MatchTable rows={m.table} playing={[m.home.code, m.away.code]} competition={m.competition} /> }]
       : []),
-    ...(m.h2h ? [{ value: "h2h", label: "رودررو", content: <HeadToHead h2h={m.h2h} home={m.home.name} away={m.away.name} /> }] : []),
+    ...(m.h2h ? [{ value: "h2h", label: "رودررو", content: <HeadToHead h2h={m.h2h} home={m.home} away={m.away} /> }] : []),
   ];
 
   return (

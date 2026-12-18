@@ -56,34 +56,4 @@ export function MatchTable({ rows, playing, competition }: { rows: TableRow[]; p
   );
 }
 
-/** Last meetings from the home side's view, as one split bar. */
-export function HeadToHead({ h2h, home, away }: { h2h: { won: number; drawn: number; lost: number }; home: string; away: string }) {
-  const total = h2h.won + h2h.drawn + h2h.lost;
-  const cells = [
-    { n: h2h.won, label: `برد ${home}` },
-    { n: h2h.drawn, label: "مساوی" },
-    { n: h2h.lost, label: `برد ${away}` },
-  ];
-  return (
-    <Card className="gap-3 p-4">
-      <h3 className="text-[13px] font-medium text-muted-foreground">{formatNumber(total)} دیدار اخیر</h3>
-      <dl className="grid grid-cols-3 text-center">
-        {cells.map((c) => (
-          <div key={c.label} className="flex flex-col-reverse items-center gap-0.5">
-            <dt className="text-xs text-muted-foreground">{c.label}</dt>
-            <dd className="font-display text-[28px] leading-none font-bold">{formatNumber(c.n)}</dd>
-          </div>
-        ))}
-      </dl>
-      <div className="flex h-1.5 gap-[3px]" aria-hidden="true">
-        {cells.map((c, i) => (
-          <span
-            key={c.label}
-            className={cn("rounded-full", i === 1 ? "bg-dim" : "bg-foreground", i === 2 && "bg-muted-foreground")}
-            style={{ width: `${(c.n / total) * 100}%` }}
-          />
-        ))}
-      </div>
-    </Card>
-  );
-}
+export { HeadToHead } from "./head-to-head";

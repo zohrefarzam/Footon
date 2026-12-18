@@ -7,9 +7,12 @@
  */
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
+import { UtcString } from "@/lib/utc";
 
 import type { Outcome } from "@/components/footon/form-bars";
+import type { Friend } from "@/components/footon/friend-list";
 import { getJson } from "@/lib/api/get";
+import { faTeamName } from "@/lib/team-names";
 import type { Team } from "@/lib/mock-data";
 
 const n = z.coerce.number();
@@ -18,7 +21,7 @@ const Form = z.object({
   won: n,
   lost: n,
   void: n,
-  items: z.array(z.object({ kickoffUtc: z.string(), result: z.string() })),
+  items: z.array(z.object({ kickoffUtc: UtcString, result: z.string() })),
 });
 
 const outcome = (r: string): Outcome => (/won|right|win/i.test(r) ? "W" : /lost|wrong|loss/i.test(r) ? "L" : "V");
@@ -30,6 +33,28 @@ export const useFormStats = () =>
       const f = await getJson("predictions/users/me/form", Form);
       return { wins: f.won, losses: f.lost, voids: f.void, results: f.items.toSorted((a, b) => a.kickoffUtc.localeCompare(b.kickoffUtc)).map((i) => outcome(i.result)) };
     },
+  });
+
+const Friends = z.array(
+  z.object({
+    userId: z.string(),
+    username: z.string(),
+    fullName: z.string().nullish(),
+    favoriteClub: z.object({ id: n, name: z.string(), logo: z.string().nullish() }).nullish(),
+  }),
+);
+
+/** Your friends (predictions service, `GET /friends`). */
+export const useFriends = () =>
+  useQuery({
+    queryKey: ["profile", "friends"],
+    queryFn: async (): Promise<Friend[]> =>
+      (await getJson("predictions/friends", Friends)).map((f) => ({
+        id: f.userId,
+        username: f.username,
+        name: f.fullName ?? undefined,
+        club: f.favoriteClub ? { name: faTeamName(f.favoriteClub.name), logo: f.favoriteClub.logo ?? undefined } : undefined,
+      })),
   });
 
 const Teams = z.array(z.object({ id: n, name: z.string(), code: z.string().nullish(), logo: z.string().nullish() }));

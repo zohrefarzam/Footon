@@ -18,16 +18,19 @@ import { formatNumber } from "@/lib/format";
 export type ProfileCard = { name: string; points: number; pointsLabel: string; rank?: number; size: number; week: number; promote: number; relegate: number };
 export type ProfileForm = { results: Outcome[]; wins: number; losses: number; voids: number };
 
-/** Profile: the silver division card, then Stats • Badges • Clubs. The data comes in as props (mock or server); `clubs` is the Clubs tab. */
+/** Profile: the silver division card, then Stats • Badges • Clubs • Friends. The data comes in as props (mock or server); `clubs` is the Clubs tab. */
 export function ProfileView({
   card,
   form,
   clubs,
+  friends,
   account,
 }: {
   card: ProfileCard;
   form: ProfileForm;
   clubs: React.ReactNode;
+  /** The Friends tab. */
+  friends: React.ReactNode;
   /** Signed in (backend): who you are, at the top of the card, with the log-out pill. Without it the card keeps its decorative avatar. */
   account?: { name: string; initial: string; avatarUrl?: string; sub?: string };
 }) {
@@ -109,6 +112,7 @@ export function ProfileView({
           <TabsTrigger value="stats">آمار</TabsTrigger>
           <TabsTrigger value="badges">نشان‌ها</TabsTrigger>
           <TabsTrigger value="clubs">تیم‌ها</TabsTrigger>
+          <TabsTrigger value="friends">دوستان</TabsTrigger>
         </TabsList>
 
         <TabsContent value="stats" className="flex flex-col gap-3">
@@ -136,6 +140,10 @@ export function ProfileView({
 
         <TabsContent value="clubs">
           {clubs}
+        </TabsContent>
+
+        <TabsContent value="friends">
+          {friends}
         </TabsContent>
       </Tabs>
     </AppShell>

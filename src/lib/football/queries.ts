@@ -56,7 +56,7 @@ export function useMatchBundle(id: string) {
       const [stats, lineups, h2h, form, standings] = await Promise.all([
         maybe(getJson(`football/fixtures/${id}/statistics`, Statistics)),
         maybe(getJson(`football/fixtures/${id}/lineups`, Lineups)),
-        maybe(getJson(`football/fixtures/${id}/head-to-head`, H2H)),
+        maybe(getJson(`football/fixtures/${id}/head-to-head?last=10`, H2H)),
         maybe(getJson(`football/fixtures/${id}/form`, FormRes)),
         f.season ? maybe(getJson(`football/competitions/${f.competition.id}/standings?season=${f.season}`, Standings)) : undefined,
       ]);

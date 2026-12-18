@@ -141,27 +141,52 @@ export function LeagueChat({
         <span className="text-xs text-muted-foreground">{formatNumber(members.length)} نفر در لیگ</span>
       </div>
 
-      <div className="flex flex-1 flex-col gap-2.5 pb-3" aria-live="polite">
+      <div className="flex flex-1 flex-col pb-3" aria-live="polite">
         <div aria-hidden="true" className="mt-auto" />
-        {all.map((it, i) =>
-          it.kind === "q" ? (
-            <QuestionItem key={it.id} q={it} />
-          ) : it.you ? (
-            <p key={i} className="ms-auto max-w-[80%] rounded-[16px] rounded-ee-[4px] border border-primary-line bg-primary-soft px-3 py-2 text-sm">
+        {all.map((it, i) => {
+          // a run = messages in a row from one sender: the name once on top, the avatar once at the bottom
+          const prev = all[i - 1];
+          const next = all[i + 1];
+          const same = (o: Item | undefined) => !!o && o.kind === "msg" && it.kind === "msg" && o.from === it.from && !!o.you === !!it.you;
+          const first = !same(prev);
+          const last = !same(next);
+          const gap = i === 0 ? "" : first ? "mt-3" : "mt-1";
+          if (it.kind === "q") return <div key={it.id} className={i === 0 ? "" : "mt-3"}><QuestionItem q={it} /></div>;
+          return it.you ? (
+            <p
+              key={i}
+              className={cn(
+                "ms-auto max-w-[80%] rounded-[16px] border border-primary/55 bg-primary/30 px-3 py-2 text-sm text-foreground",
+                last && "rounded-ee-[4px]",
+                gap,
+              )}
+            >
+              <span className="sr-only">تو: </span>
               {it.text}
             </p>
           ) : (
-            <div key={i} className="flex items-end gap-2">
-              <Avatar className="size-[26px]">
-                <AvatarFallback>{it.initial}</AvatarFallback>
-              </Avatar>
-              <p className="max-w-[80%] rounded-[16px] rounded-es-[4px] bg-surface-3 px-3 py-2 text-sm">
-                <span className="sr-only">{it.from}: </span>
-                {it.text}
-              </p>
+            <div key={i} className={cn("flex items-end gap-2", gap)}>
+              {last ? (
+                <Avatar className="size-[28px]">
+                  <AvatarFallback className="bg-surface-3 text-[11px]">{it.initial}</AvatarFallback>
+                </Avatar>
+              ) : (
+                <span aria-hidden="true" className="w-[28px] shrink-0" />
+              )}
+              <div className="flex max-w-[80%] flex-col items-start gap-1">
+                {first && (
+                  <span dir="auto" className="max-w-full truncate ps-1 text-xs font-semibold text-muted-foreground">
+                    {it.from}
+                  </span>
+                )}
+                <p className={cn("rounded-[16px] border border-line-strong bg-surface-2 px-3 py-2 text-sm", last && "rounded-es-[4px]")}>
+                  {!first && <span className="sr-only">{it.from}: </span>}
+                  {it.text}
+                </p>
+              </div>
             </div>
-          ),
-        )}
+          );
+        })}
         <div ref={endRef} className="scroll-mb-40" />
       </div>
 

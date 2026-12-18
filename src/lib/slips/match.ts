@@ -30,6 +30,9 @@ export function toServiceMatch(m: ServiceMatch, today: string, boost = 0): Match
     kickoff: at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
     kickoffAt: m.kickoffUtc,
     day: offset === 0 ? undefined : dayLabel(offset, today),
+    // the scoreboard reads dayOffset: without it a match tomorrow counted down to today's clock and said «الان شروع میشه»
+    dayOffset: offset,
+    today,
     caption: "",
     competition: "",
     ...(boost > 1 ? { boost } : {}),

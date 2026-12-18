@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { CircleAlert, FlaskConical, KeyRound, LogOut, Menu, UserRound, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
@@ -15,13 +15,13 @@ import { ADMIN_SECTIONS } from "./sections";
 
 /** Ends the admin session and goes back to the login screen. */
 export function LogoutButton({ className }: { className?: string }) {
-  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const out = async () => {
     setBusy(true);
-    await fetch("/api/admin/session", { method: "DELETE" }).catch(() => null);
-    router.replace("/admin/login");
-    router.refresh();
+    await fetch("/api/admin/session", { method: "DELETE", signal: AbortSignal.timeout(5000) }).catch(() => null);
+    // a full load, not router.replace + refresh: a soft navigation out of the signed-in panel could hang on
+    // «صبر کن…» until a manual refresh, and the full load also drops every cached admin query from memory
+    window.location.replace("/admin/login");
   };
   return (
     <button

@@ -8,6 +8,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
+import { UtcString } from "@/lib/utc";
 
 import { getJson } from "@/lib/api/get";
 import { dateKey } from "@/lib/football/fixtures";
@@ -150,7 +151,7 @@ const MyPredictions = z.object({
     z.object({
       id: z.string(),
       status: z.string(),
-      match: z.object({ id: z.string(), homeTeam: TEAM, awayTeam: TEAM, kickoffUtc: z.string(), status: z.string(), homeGoals: n.nullish(), awayGoals: n.nullish() }),
+      match: z.object({ id: z.string(), homeTeam: TEAM, awayTeam: TEAM, kickoffUtc: UtcString, status: z.string(), homeGoals: n.nullish(), awayGoals: n.nullish() }),
       picks: z.array(z.object({ market: z.string(), pick: z.string(), stake: n, potentialWin: n, result: z.string() })),
     }),
   ),
@@ -167,7 +168,7 @@ export const picksOf = (item: MyPredictionsData["items"][number]): Prediction[] 
   });
 
 const OpenMatches = z.array(
-  z.object({ id: z.string(), homeTeam: TEAM, awayTeam: TEAM, kickoffUtc: z.string(), status: z.string(), boost: n.nullish() }),
+  z.object({ id: z.string(), homeTeam: TEAM, awayTeam: TEAM, kickoffUtc: UtcString, status: z.string(), boost: n.nullish() }),
 );
 
 const Markets = z.object({

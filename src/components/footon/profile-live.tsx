@@ -5,10 +5,11 @@ import { useState } from "react";
 import { PageLoader } from "./page-loader";
 import { AppShell } from "@/components/footon/app-shell";
 import { FavouriteClubs } from "@/components/footon/favourite-clubs";
+import { FriendList } from "@/components/footon/friend-list";
 import { ProfileView } from "@/components/footon/profile-view";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLeaderboard } from "@/lib/leaderboard/api";
-import { useClubSearch, useClubs, useCurrentUser, useFormStats, useSaveClubs } from "@/lib/profile/api";
+import { useClubSearch, useClubs, useCurrentUser, useFormStats, useFriends, useSaveClubs } from "@/lib/profile/api";
 
 function LiveClubs() {
   const { data, isPending, isError } = useClubs();
@@ -18,6 +19,13 @@ function LiveClubs() {
   if (isPending) return <PageLoader />;
   if (isError || !data) return <p className="text-center text-sm text-muted-foreground">الان نمی‌تونیم باشگاه‌هات را بیاریم. چند لحظهٔ دیگه دوباره بیا.</p>;
   return <FavouriteClubs clubs={data.teams} initial={data.followed} onChange={save} onSearch={setQuery} searchResults={search.data} searching={search.isFetching} />;
+}
+
+function LiveFriends() {
+  const { data, isPending, isError } = useFriends();
+  if (isPending) return <PageLoader />;
+  if (isError || !data) return <p className="text-center text-sm text-muted-foreground">الان نمی‌تونیم دوستانت را بیاریم. چند لحظهٔ دیگه دوباره بیا.</p>;
+  return <FriendList friends={data} />;
 }
 
 /** Profile on the backend: your division card and recent form; level, streak and badges already come from the gamification server. */
@@ -45,6 +53,7 @@ export function ProfileLive() {
       card={{ name: d.name, points: you?.points ?? 0, pointsLabel: "امتیاز این هفته", rank: you?.rank, size: d.size, week: d.week, promote: d.promote, relegate: d.relegate }}
       form={form.data}
       clubs={<LiveClubs />}
+      friends={<LiveFriends />}
       // the log-out pill must be there even while (or if) the name does not load
       account={me.data ?? { name: "بازیکن", initial: "ب" }}
     />

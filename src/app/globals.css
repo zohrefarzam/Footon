@@ -57,6 +57,8 @@
   --win: var(--primary);
   --loss: #f87171;
   --loss-soft: #2b1517;
+  --side-home: #5aa9e6; /* head-to-head: the host side (number, bar share, meeting chips) */
+  --side-away: #b394f5; /* head-to-head: the visiting side */
 
   /* Referee cards in the match timeline only (they are the literal card colours) */
   --booking-yellow: #facc15;
@@ -115,6 +117,8 @@
   --color-win: var(--win);
   --color-loss: var(--loss);
   --color-loss-soft: var(--loss-soft);
+  --color-side-home: var(--side-home);
+  --color-side-away: var(--side-away);
   --color-booking-yellow: var(--booking-yellow);
   --color-booking-red: var(--booking-red);
   --color-pitch: var(--pitch);

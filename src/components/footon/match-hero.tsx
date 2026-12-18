@@ -103,7 +103,7 @@ export function MatchHero({
                   {m.kickoff}
                 </p>
                 {(m.dayOffset ?? 0) === 0 && m.kickoff ? (
-                  <Countdown kickoff={m.kickoff} className="font-display text-sm font-bold text-muted-foreground" />
+                  <Countdown kickoff={m.kickoff} kickoffAt={m.kickoffAt} className="font-display text-sm font-bold text-muted-foreground" />
                 ) : (
                   <span className="text-[13px] font-medium text-muted-foreground">{dayLabel(m.dayOffset)}</span>
                 )}

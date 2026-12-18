@@ -4,7 +4,8 @@
  */
 import { z } from "zod";
 
-import type { Lineup, Match, MatchEvent, MatchPreview, MatchStat, TableRow } from "@/lib/mock-data";
+import type { H2HMeeting, Lineup, Match, MatchEvent, MatchPreview, MatchStat, TableRow } from "@/lib/mock-data";
+import { UtcString } from "@/lib/utc";
 import { faTeamName } from "@/lib/team-names";
 import { Fixture, toMatch } from "./fixtures";
 
@@ -34,7 +35,15 @@ const LineupSide = z
   .nullish();
 export const Lineups = z.object({ home: LineupSide, away: LineupSide });
 
-export const H2H = z.object({ homeTeamWins: n, draws: n, awayTeamWins: n });
+const H2HTeam = z.object({ id: n, name: z.string() });
+export const H2H = z.object({
+  homeTeamWins: n,
+  draws: n,
+  awayTeamWins: n,
+  fixtures: z
+    .array(z.object({ kickoffUtc: UtcString, homeTeam: H2HTeam, awayTeam: H2HTeam, score: z.object({ home: n, away: n }).nullish() }))
+    .optional(),
+});
 export const FormRes = z.object({ home: z.array(z.string()), away: z.array(z.string()) });
 export const Standings = z.object({
   rows: z.array(z.object({ rank: n, team: z.object({ code: z.string().nullish(), name: z.string(), logo: z.string().nullish() }), played: n, goalDifference: n, points: n })),
@@ -92,6 +101,18 @@ function fullTable(rows: z.infer<typeof Standings>["rows"]): TableRow[] {
     }));
 }
 
+/** The meetings that have a score (up to ten), newest first. */
+function meetings(h: z.infer<typeof H2H>, hostId: number): H2HMeeting[] {
+  return (h.fixtures ?? [])
+    .flatMap((f) =>
+      f.score
+        ? [{ at: f.kickoffUtc, home: faTeamName(f.homeTeam.name), away: faTeamName(f.awayTeam.name), score: [f.score.home, f.score.away] as [number, number], homeIsOurs: f.homeTeam.id === hostId }]
+        : [],
+    )
+    .toSorted((a, b) => b.at.localeCompare(a.at))
+    .slice(0, 10);
+}
+
 export function toMatchPage(b: MatchBundle, today: string): Match {
   const m = toMatch(b.details.fixture, today);
   const events: MatchEvent[] = b.details.events.flatMap((e) => {
@@ -108,7 +129,6 @@ export function toMatchPage(b: MatchBundle, today: string): Match {
     v || b.form
       ? {
           venue: { name: v?.name ?? "", city: v?.city ?? "", capacity: v?.capacity ?? 0, surface: v?.surface ?? "" },
-          weather: { tempC: 0, sky: "" },
           referee: b.details.referee ?? "",
           tv: [],
           form: { home: (b.form?.home ?? []).map((r) => FORM[r]).filter(Boolean), away: (b.form?.away ?? []).map((r) => FORM[r]).filter(Boolean) },
@@ -119,7 +139,7 @@ export function toMatchPage(b: MatchBundle, today: string): Match {
     events,
     stats: stats?.length ? stats : undefined,
     lineups: home && away ? { home, away } : undefined,
-    h2h: b.h2h ? { won: b.h2h.homeTeamWins, drawn: b.h2h.draws, lost: b.h2h.awayTeamWins } : undefined,
+    h2h: b.h2h ? { won: b.h2h.homeTeamWins, drawn: b.h2h.draws, lost: b.h2h.awayTeamWins, meetings: meetings(b.h2h, b.details.fixture.homeTeam.id) } : undefined,
     table: b.standings ? fullTable(b.standings.rows) : undefined,
     preview,
   };

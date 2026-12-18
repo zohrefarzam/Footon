@@ -19,6 +19,9 @@ export type Prediction = {
   win?: number;
   /** Set once it has resolved. */
   result?: "right" | "wrong";
+  /** Backend challenge picks: the multiplier the pick was saved at, and the points it scored once settled. */
+  multiplier?: number;
+  points?: number;
 };
 
 export const PREDICTION_LABELS: Record<PredictionType, string> = {

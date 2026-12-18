@@ -1,7 +1,7 @@
 import { LeaderboardBoard } from "@/components/footon/leaderboard-board";
 import { LeaderboardLive } from "@/components/footon/leaderboard-live";
 import { challengeHref, challengesWithMatch } from "@/lib/challenges";
-import { division } from "@/lib/mock-data";
+import { division, standing } from "@/lib/mock-data";
 import { formatNumber, matchup } from "@/lib/format";
 
 /** Leaderboard: your weekly division and your friends' leagues. Real data when a backend is set. */
@@ -20,5 +20,5 @@ export default function LeaderboardPage() {
         won: i === 0 && c.status === "finished",
       };
     });
-  return <LeaderboardBoard division={division} leagues={leagues} />;
+  return <LeaderboardBoard division={division} leagues={leagues} standing={standing} />;
 }

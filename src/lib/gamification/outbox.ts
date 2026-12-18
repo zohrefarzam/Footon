@@ -70,6 +70,15 @@ export function createOutbox(call = api) {
         update(key, { status: "sent" });
         if (queryClient) applyReward(queryClient, result);
       } catch (err) {
+        if (err instanceof ApiError && err.code === "not_found") {
+          // the server doesn't know this question or match (an answer saved against old or mock data):
+          // retrying can never work, so it leaves the outbox instead of failing on every load and reconnect
+          const rest = { ...get().entries };
+          delete rest[key];
+          set({ entries: rest });
+          persist(rest);
+          return;
+        }
         update(key, { status: "failed", error: err instanceof ApiError ? err.code : "server" });
       }
     }

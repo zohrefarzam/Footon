@@ -3,6 +3,7 @@ import { BoostBadge } from "@/components/footon/boost-badge";
 import { HomeBigFixtures } from "@/components/footon/home-big-fixtures";
 import { FantasyUnlock } from "@/components/footon/fantasy-unlock";
 import { QuestsTile } from "@/components/footon/gamification/quests";
+import { PerformanceRecap } from "@/components/footon/performance-recap";
 import { MatchRow } from "@/components/footon/match-row";
 import { HomePromos } from "@/components/footon/home-promos";
 import { SectionHeading } from "@/components/footon/section-heading";
@@ -53,6 +54,9 @@ export default function HomePage() {
       </div>
 
       <ShopPreview />
+
+      {/* «خوش برگشتی»: your record as a sheet when you come back (→ /me#performance) */}
+      <PerformanceRecap />
     </AppShell>
   );
 }

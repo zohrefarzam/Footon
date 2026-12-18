@@ -8,8 +8,9 @@ import { BackButton } from "@/components/footon/back-button";
 import { ChallengeGate } from "@/components/footon/challenge-gate";
 import { ChallengeInvite } from "@/components/footon/challenge-invite";
 import { LeagueChat } from "@/components/footon/league-chat";
+import { ChatLiveQuestion, useChatLiveKey } from "@/components/footon/real-live-question";
+import { useLiveSocket } from "@/lib/realtime/use-live-socket";
 import { MatchCentre, type MatchSection } from "@/components/footon/match-centre";
-import { poolLine } from "@/components/footon/match-tables";
 import { CompactScore, MatchScoreboard } from "@/components/footon/match-scoreboard";
 import { RealPredict, RealPreMatch } from "@/components/footon/real-match";
 import { Standings } from "@/components/footon/standings";
@@ -20,17 +21,32 @@ import { linkOf, toChallenge, useChallengeDetail, useChallengeMessages, useJoinC
 import { prematchChat } from "@/lib/mock-data";
 import type { Card as ChallengeCard } from "@/lib/slips/challenges";
 import { formatNumber, matchup } from "@/lib/format";
+import { CHALLENGE_POINTS, challengePot } from "@/lib/economy";
 
 const noop = () => () => {};
 
-/** The thread on the backend's messages; yours on the end side, in soft-lime. */
-function RealChat({ card, closes }: { card: ChallengeCard; closes: string }) {
+/**
+ * The thread on the backend's messages (yours on the end side, in soft-lime) with the match's live question
+ * pinned at its end while the match is on. The live hub pushes both: a new message or question shows at once.
+ */
+function RealChat({ card, closes, live, kickoffAt }: { card: ChallengeCard; closes: string; live: boolean; kickoffAt: string }) {
+  useLiveSocket(card.match.id, card.id);
+  const pinnedKey = useChatLiveKey(card.match.id, live);
   const messages = useChallengeMessages(card.id);
   const send = useSendMessage(card.id);
   const me = useProgress().data?.userId;
   const members = card.members.map((p) => ({ name: p.name, initial: p.initial, you: p.userId === me }));
   const thread = (messages.data ?? []).map((m) => ({ from: m.user.name, initial: m.user.initial, text: m.text, you: m.user.userId === me }));
-  return <LeagueChat chat={{ messages: thread, questions: [], reactions: prematchChat.reactions }} members={members} closes={closes} onSend={send} />;
+  return (
+    <LeagueChat
+      chat={{ messages: thread, questions: [], reactions: prematchChat.reactions }}
+      members={members}
+      closes={closes}
+      onSend={send}
+      pinned={<ChatLiveQuestion matchId={card.match.id} kickoffAt={kickoffAt} live={live} />}
+      pinnedKey={pinnedKey}
+    />
+  );
 }
 
 /** One challenge on backend data: Predict (join first if invited) • Chat (once you're in) • League (table, invite link). */
@@ -57,9 +73,11 @@ export function RealChallenge({ id }: { id: string }) {
   const c = toChallenge(data.card, today);
   const m = c.match;
   const inLeague = c.status === "joined" || c.status === "finished";
-  const pool = poolLine(c.entry, c.members.length + (c.status === "invited" ? 1 : 0));
+  // one winner takes the whole pot (no burn); an invite shows the pot as it would be with you in
+  const pot = data.payout?.winnerTakes ?? data.card.pot ?? challengePot(c.entry, c.members.length);
+  const pool = `برنده ${formatNumber(c.status === "invited" ? pot + c.entry : pot)} سکه را می‌بره`;
 
-  const predict = <RealPredict m={m} inChallenge />;
+  const predict = <RealPredict m={m} challenge={{ id: c.id, league: c.name }} />;
   const predictTab =
     c.status === "invited" && c.from ? (
       <ChallengeGate
@@ -68,6 +86,7 @@ export function RealChallenge({ id }: { id: string }) {
         entry={c.entry}
         players={c.members.length}
         rules={c.rules}
+        picksFree
         kickoff={m.kickoff}
         pool={pool}
         balance={balance}
@@ -81,7 +100,7 @@ export function RealChallenge({ id }: { id: string }) {
       predict
     );
 
-  const table = data.standings.map((s) => ({ name: s.name, initial: s.initial, points: s.points, right: s.right, calls: s.calls, rank: s.rank, you: s.you }));
+  const table = data.standings.map((s) => ({ name: s.name, initial: s.initial, points: s.score, right: s.right, calls: s.calls, rank: s.rank, you: s.you }));
   const league = (
     <>
       {c.status === "joined" && (
@@ -95,7 +114,7 @@ export function RealChallenge({ id }: { id: string }) {
         </Card>
       )}
       <p className="text-xs text-muted-foreground">
-        ورودی نفری {formatNumber(c.entry)} • {pool}. برنده را امتیاز تعیین می‌کنه؛ مبلغ شرط هیچ‌وقت رتبه‌ات را عوض نمی‌کنه.
+        ورودی نفری {formatNumber(c.entry)} • {pool}. پیش‌بینی‌ها سکه نمی‌خوان: هر پیش‌بینی درست {formatNumber(CHALLENGE_POINTS.perMultiplier)} برابر ضریبش امتیاز داره، هر جواب درست زنده {formatNumber(CHALLENGE_POINTS.liveRight)} و هر جواب زنده {formatNumber(CHALLENGE_POINTS.liveAnswer)}. تساوی نداریم، فقط یه برنده.
       </p>
     </>
   );
@@ -106,7 +125,7 @@ export function RealChallenge({ id }: { id: string }) {
   const sections: MatchSection[] = [
     ...(managing ? [leagueSection] : []),
     { value: "predict", label: "پیش‌بینی", content: predictTab },
-    ...(inLeague ? [{ value: "chat", label: "چت", content: <RealChat card={data.card} closes={m.status === "upcoming" ? "شروع بازی" : "دقیقهٔ ۹۰"} /> }] : []),
+    ...(inLeague ? [{ value: "chat", label: "چت", content: <RealChat card={data.card} closes={m.status === "upcoming" ? "شروع بازی" : "دقیقهٔ ۹۰"} live={m.status === "live"} kickoffAt={m.kickoffAt ?? data.card.match.kickoffUtc} /> }] : []),
     ...(managing ? [] : [leagueSection]),
     { value: "preview", label: "پیش از بازی", content: <RealPreMatch id={m.id} today={today} /> },
   ];

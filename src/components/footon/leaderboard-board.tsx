@@ -6,10 +6,12 @@ import { RankStrip, toPromotion, type Division } from "@/components/footon/divis
 import { LeagueBadge } from "@/components/footon/league-badge";
 import { PitchMarkings } from "@/components/footon/pitch-markings";
 import { SectionHeading } from "@/components/footon/section-heading";
+import { StandingCard } from "@/components/footon/standing-card";
 import { Standings } from "@/components/footon/standings";
 import { Card } from "@/components/ui/card";
 import { cn, ordinal } from "@/lib/utils";
 import { formatNumber } from "@/lib/format";
+import type { Standing } from "@/lib/leaderboard/standing";
 
 export type FriendsLeague = { id: string; name: string; href?: string; sub: string; rank?: number; won?: boolean };
 
@@ -19,10 +21,21 @@ const rowClass = "flex items-center gap-3 px-4 py-3.5 [&+&]:border-t [&+&]:borde
  * Your division as a football table: a floodlit header with your place, the
  * gap to promotion and the whole table as a rank strip; then the table itself
  * (medals for the top three, promotion and drop lines, your row soft-lime);
- * then your friends' leagues, each opening its own table when it has a page.
+ * then your place among every player (`StandingCard`), then your friends' leagues, each opening its own table when it has a page.
  * Points only: coins never change a place here. `need` overrides the gap to promotion when the server counted it.
  */
-export function LeaderboardBoard({ division: d, leagues, need: serverNeed }: { division: Division; leagues: FriendsLeague[]; need?: number }) {
+export function LeaderboardBoard({
+  division: d,
+  leagues,
+  need: serverNeed,
+  standing,
+}: {
+  division: Division;
+  leagues: FriendsLeague[];
+  need?: number;
+  /** Your place among every player; left out (e.g. the request failed) hides the card. */
+  standing?: Standing | "loading";
+}) {
   const you = d.rows.find((r) => r.you);
   const need = serverNeed ?? toPromotion(d);
 
@@ -64,6 +77,8 @@ export function LeaderboardBoard({ division: d, leagues, need: serverNeed }: { d
           </>
         )}
       </header>
+
+      {standing && <StandingCard standing={standing} />}
 
       <section aria-labelledby="lb-table" className="flex flex-col gap-2.5">
         <SectionHeading id="lb-table" title="جدول" meta={<span className="text-xs font-medium text-muted-foreground">{formatNumber(d.size)} بازیکن</span>} />

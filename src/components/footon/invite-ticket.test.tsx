@@ -7,7 +7,7 @@ import { InviteTicket, type TicketData } from "./invite-ticket";
 vi.mock("@/lib/gamification/share", () => ({ shareToTelegram: vi.fn(async () => "link") }));
 vi.mock("./gamification/share-card", () => ({ pageFonts: () => ({ sans: "sans", display: "sans" }) }));
 
-const t: TicketData = { name: "رقبای جمعه", code: "sun9k", link: "t.me/luckyfan_bot?start=sun9k", match: "لیورپول - منچسترسیتی", entry: 1500, perCall: null, cap: 2500, slots: 3, joined: 0 };
+const t: TicketData = { name: "رقبای جمعه", code: "sun9k", link: "t.me/luckyfan_bot?start=sun9k", match: "لیورپول - منچسترسیتی", entry: 1500, slots: 3, joined: 0 };
 
 describe("InviteTicket", () => {
   it("shows the league and its link, and sends itself to Telegram", async () => {

@@ -13,6 +13,9 @@ import type { Division } from "@/components/footon/division-card";
 import type { FriendsLeague } from "@/components/footon/leaderboard-board";
 import { getJson } from "@/lib/api/get";
 import { formatNumber, matchup } from "@/lib/format";
+import { StandingSchema, toStanding, type Standing } from "@/lib/leaderboard/standing";
+import { standing as mockStanding } from "@/lib/mock-data";
+import { useCurrentUser } from "@/lib/profile/api";
 
 const n = z.coerce.number();
 
@@ -80,3 +83,19 @@ export const useLeaderboard = () =>
       };
     },
   });
+
+/**
+ * Your place among every player (`/users/{userId}/standing`), keyed by the
+ * signed-in user's id. Without the backend it reads the mock standing.
+ */
+export function useStanding() {
+  const live = Boolean(process.env.NEXT_PUBLIC_GAMIFICATION_API);
+  const id = useCurrentUser(live).data?.id;
+  return useQuery({
+    queryKey: ["leaderboard", "standing", live ? id : "mock"],
+    enabled: !live || Boolean(id),
+    staleTime: 60_000,
+    queryFn: async (): Promise<Standing> =>
+      live ? toStanding(await getJson(`leaderboard/users/${encodeURIComponent(id!)}/standing`, StandingSchema)) : mockStanding,
+  });
+}

@@ -13,7 +13,7 @@ export type CoinTable = { league: string; entry: number; players: number; href: 
 const rowLink =
   "flex items-center gap-3 border-t border-line px-4 py-3.5 outline-none transition-colors hover:bg-surface-hover focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/60";
 
-/** "برنده ۵٬۷۰۰ می‌برد", or "اول ۲٬۳۲۷ • دوم ۹۹۸" from 5 players up. */
+/** "برنده ۶٬۰۰۰ می‌بره": one winner takes the whole pot. */
 export function poolLine(entry: number, players: number) {
   const { payouts } = splitPool(entry, players);
   return payouts.length === 1 ? `برنده ${formatNumber(payouts[0])} می‌بره` : `اول ${formatNumber(payouts[0])} • دوم ${formatNumber(payouts[1])}`;

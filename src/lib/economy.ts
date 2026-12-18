@@ -16,9 +16,11 @@ import { formatNumber, ltr } from "./format";
 export const ENTRY_TIERS = [500, 1500, 2500] as const;
 export type EntryTier = (typeof ENTRY_TIERS)[number];
 
-/** Share of every pool that is burned (a coin sink, not our revenue). */
+/**
+ * The old pool rule (5% burn, 70/30 from 5 players), retired by peer-to-peer challenges. Only the admin
+ * treasury demo still reads these; nothing a player sees uses them. Remove with that demo.
+ */
 export const POOL_BURN = 0.05;
-/** From this many players the pool splits 70 / 30; below it the winner takes it all. */
 export const SPLIT_FROM = 5;
 export const SPLIT = [0.7, 0.3] as const;
 
@@ -70,25 +72,31 @@ export const STARTER_DAYS = 7;
 
 export type PoolSplit = {
   pool: number;
+  /** Nothing burns any more; kept so older screens read 0. */
   burned: number;
-  /** Payouts by finishing place: [winner] or [1st, 2nd]. */
+  /** Payouts by finishing place: always [winner], who takes the whole pot. */
   payouts: number[];
 };
 
 /**
- * How one match pool pays out. Ties share their places equally (handled where
- * results settle, not here).
- *   4 × 1,500 → pool 6,000, 300 burned, winner 5,700
- *   7 × 500   → pool 3,500, 175 burned, 2,327 / 998
+ * How one challenge pot pays out: everyone's entry goes in and one winner takes all of it
+ * (no burn, no split; the server always breaks ties). 4 × 1,500 → pot 6,000, winner 6,000.
  */
 export function splitPool(entry: number, players: number): PoolSplit {
-  const pool = entry * players;
-  const burned = Math.round(pool * POOL_BURN);
-  const net = pool - burned;
-  if (players < SPLIT_FROM) return { pool, burned, payouts: [net] };
-  const first = Math.floor(net * SPLIT[0]);
-  return { pool, burned, payouts: [first, net - first] };
+  const pool = challengePot(entry, players);
+  return { pool, burned: 0, payouts: [pool] };
 }
+
+/**
+ * Friends' challenges (peer to peer): everyone pays the entry into one pot and a single winner takes
+ * all of it (no burn; the server always breaks ties). Picks inside a challenge cost no coins; the
+ * table reads points: 10 × the pick's multiplier for each right pick, 20 for each right live answer,
+ * plus 5 for each live answer given. The server's `payout.winnerTakes` / `standings[].score` are the truth.
+ */
+export const CHALLENGE_POINTS = { perMultiplier: 10, liveRight: 20, liveAnswer: 5 } as const;
+export const challengePot = (entry: number, players: number) => entry * players;
+/** What a right challenge pick scores. shortcut: rounds like the server is assumed to; it only labels the chip. */
+export const challengePickPoints = (multiplier = 1) => Math.round(CHALLENGE_POINTS.perMultiplier * multiplier);
 
 /** `۱۰٬۰۰۰`: coins never show decimals. */
 export const formatCoins = (n: number) => formatNumber(Math.round(n));

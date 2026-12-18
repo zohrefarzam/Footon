@@ -8,6 +8,7 @@
  * started → invited; otherwise expired.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useHubConnected } from "@/lib/realtime/use-live-socket";
 import { z } from "zod";
 import { UtcString } from "@/lib/utc";
 
@@ -16,6 +17,9 @@ import { ApiError } from "@/lib/gamification/api/client";
 import type { ChallengeWithMatch } from "@/lib/challenges";
 import type { Challenge, Invite } from "@/lib/mock-data";
 import type { InviteWithMatch } from "@/components/footon/invite-strip";
+import { newIdempotencyKey } from "@/lib/gamification/outbox";
+import type { Prediction } from "@/lib/predictions";
+import { MARKET_OF, toPicks } from "./api";
 import { toServiceMatch } from "./match";
 
 const n = z.coerce.number();
@@ -34,7 +38,9 @@ const Card = z.object({
   invitedBy: Person.nullish(),
   inviteCode: z.string().nullish(),
   inviteLink: z.string().nullish(),
-  rules: z.object({ stake: z.string(), fixed: n.nullish(), cap: n.nullish() }),
+  /** Every entry paid in so far; one winner takes all of it. */
+  pot: n.nullish(),
+  owner: Person.nullish(),
   match: z.object({
     id: z.string(),
     homeTeam: z.object({ name: z.string(), logo: z.string().nullish() }),
@@ -48,10 +54,29 @@ const Card = z.object({
 export type Card = z.infer<typeof Card>;
 
 const List = z.array(Card);
+const Pick = z.object({ market: z.string(), pick: z.string(), multiplier: n.nullish(), result: z.string().nullish(), points: n.nullish() });
+const Standing = z.object({
+  userId: z.string(),
+  name: z.string(),
+  initial: z.string(),
+  rank: n,
+  /** Picks + live points: what the table ranks by. */
+  score: n,
+  pickPoints: n.nullish(),
+  right: n,
+  calls: n,
+  liveRight: n.nullish(),
+  liveAnswers: n.nullish(),
+  /** A player's picks (yours always; others' once they lock at kickoff). */
+  picks: z.array(Pick).nullish(),
+  you: z.boolean(),
+});
 const Detail = z.object({
   challenge: Card,
-  standings: z.array(z.object({ userId: z.string(), name: z.string(), initial: z.string(), rank: n, points: n, right: n, calls: n, you: z.boolean() })),
+  standings: z.array(Standing),
+  payout: z.object({ pot: n, winnerTakes: n }).nullish(),
 });
+type Detail = z.infer<typeof Detail>;
 const Invites = z.object({ count: n, items: List });
 
 export function toChallenge(c: Card, today: string): ChallengeWithMatch {
@@ -72,7 +97,8 @@ export function toChallenge(c: Card, today: string): ChallengeWithMatch {
     entry: c.entry,
     members: c.members.map((p) => p.initial),
     status,
-    rules: { stake: c.rules.stake === "fixed" && c.rules.fixed ? { fixed: c.rules.fixed } : "free", ...(c.rules.cap ? { cap: c.rules.cap } : {}) },
+    // challenge picks cost no coins any more: no stake rules to carry
+    rules: { stake: "free" },
     ...(c.invitedBy ? { from: { name: c.invitedBy.name, initial: c.invitedBy.initial } } : {}),
     ...(c.mine ? { mine: true } : {}),
     ...(c.myRank && c.myRank > 0 ? { rank: c.myRank } : {}),
@@ -146,18 +172,39 @@ export const linkOf = (c: Pick<Card, "inviteLink" | "inviteCode">) => {
   return (c.inviteLink ?? "").replace(/^https?:\/\//, "");
 };
 
-export type ChallengeDetail = { card: Card; standings: z.infer<typeof Detail>["standings"] };
+export type ChallengeDetail = { card: Card; standings: Detail["standings"]; payout: { pot: number; winnerTakes: number } | null };
+
+const toDetail = (d: Detail): ChallengeDetail => ({ card: d.challenge, standings: d.standings, payout: d.payout ?? null });
+const detailKey = (id: string) => ["challenges", "detail", id] as const;
 
 export const useChallengeDetail = (id: string) =>
-  useQuery({
-    queryKey: ["challenges", "detail", id],
-    queryFn: async (): Promise<ChallengeDetail> => {
-      const d = await getJson(`predictions/challenges/${id}`, Detail);
-      return { card: d.challenge, standings: d.standings };
-    },
-  });
+  useQuery({ queryKey: detailKey(id), queryFn: async () => toDetail(await getJson(`predictions/challenges/${id}`, Detail)), enabled: !!id });
 
-export type NewChallenge = { matchId: string; name: string; entry: number; fixedStake: number | null; cap: number | null };
+/** Your own picks in a challenge, read back from your row of the table. */
+export const myPicks = (d: ChallengeDetail | undefined): Prediction[] => toPicks(d?.standings.find((s) => s.you)?.picks ?? []);
+
+/**
+ * Saves your picks in a challenge (`PUT /challenges/{id}/picks`, it replaces them). Coin-free: no stakes.
+ * They lock at kickoff. Resolves true once the server has them; the detail it answers with lands in the cache.
+ */
+export function useSaveChallengePicks(id: string) {
+  const qc = useQueryClient();
+  const m = useMutation({
+    mutationFn: async (items: Prediction[]) => {
+      const res = await fetch(`/api/predictions/challenges/${id}/picks`, {
+        method: "PUT",
+        headers: { "content-type": "application/json", "idempotency-key": newIdempotencyKey(`picks_${id}`) },
+        body: JSON.stringify({ picks: items.map((p) => ({ market: MARKET_OF[p.type], pick: p.pick })) }),
+      });
+      if (!res.ok) throw new ApiError(res.status === 401 ? "unauthorized" : "server", `HTTP ${res.status}`);
+      return toDetail(Detail.parse(await res.json()));
+    },
+    onSuccess: (d) => qc.setQueryData(detailKey(id), d),
+  });
+  return (items: Prediction[]) => m.mutateAsync(items).then(() => true, () => false);
+}
+
+export type NewChallenge = { matchId: string; name: string; entry: number };
 
 /** Creates a challenge; resolves with it (id, invite code and link) or null when the server said no. */
 export function useCreateChallenge() {
@@ -178,11 +225,12 @@ const Messages = z.object({
 });
 
 /** The challenge's chat, oldest first. Polled, so a friend's message shows up within a few seconds. */
+/** The chat; the live hub refetches it on every push (`useLiveSocket`), the poll is the fallback (6s without the hub, 30s with). */
 export const useChallengeMessages = (id: string) =>
   useQuery({
     queryKey: ["challenges", "messages", id],
     queryFn: async () => (await getJson(`predictions/challenges/${id}/messages?limit=50`, Messages)).items.toSorted((a, b) => a.sentAt.localeCompare(b.sentAt)),
-    refetchInterval: 6_000,
+    refetchInterval: useHubConnected() ? 30_000 : 6_000,
   });
 
 /** Sends a message; resolves true once the server has it. */

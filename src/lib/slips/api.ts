@@ -27,7 +27,27 @@ const MARKET: Record<string, PredictionType> = {
   Red: "red",
   Penalty: "penalty",
 };
-const MARKET_OF = Object.fromEntries(Object.entries(MARKET).map(([k, v]) => [v, k]));
+export const MARKET_OF = Object.fromEntries(Object.entries(MARKET).map(([k, v]) => [v, k]));
+
+/** The server's picks (slip or challenge) as the builder's predictions; unknown markets drop out. */
+export const toPicks = (
+  picks: readonly { market: string; pick: string; stake?: number | null; result?: string | null; multiplier?: number | null; points?: number | null }[],
+): Prediction[] =>
+  picks.flatMap((p) => {
+    const type = MARKET[p.market];
+    if (!type) return [];
+    return [
+      {
+        id: p.market,
+        type,
+        pick: p.pick,
+        stake: p.stake ?? 0,
+        ...(p.result === "Won" ? { result: "right" as const } : p.result === "Lost" ? { result: "wrong" as const } : {}),
+        ...(p.multiplier != null ? { multiplier: p.multiplier } : {}),
+        ...(p.points != null ? { points: p.points } : {}),
+      },
+    ];
+  });
 
 const Slip = z.object({
   editable: z.boolean(),
@@ -48,10 +68,7 @@ export type SlipData = { editable: boolean; picks: Prediction[] };
 
 const toPredictions = (s: z.infer<typeof Slip>): SlipData => ({
   editable: s.editable,
-  picks: s.picks.flatMap((p) => {
-    const type = MARKET[p.market];
-    return type ? [{ id: p.market, type, pick: p.pick, stake: p.stake, ...(p.result === "Won" ? { result: "right" as const } : p.result === "Lost" ? { result: "wrong" as const } : {}) }] : [];
-  }),
+  picks: toPicks(s.picks),
 });
 
 const slipKey = (id: string) => ["slip", id] as const;
@@ -198,7 +215,8 @@ export function useBigMatches(today: string | null) {
     enabled: !!today,
     staleTime: 5 * 60_000,
     queryFn: async () => {
-      const open = await getJson("predictions/matches/open", OpenMatches);
+      // `boosted=true`: the server sends only boosted matches (the full open list is large); the filter stays as a guard
+      const open = await getJson("predictions/matches/open?boosted=true", OpenMatches);
       return open.filter((m) => m.boost! > 1 && dateKey(new Date(m.kickoffUtc)) === today).toSorted((a, b) => b.boost! - a.boost! || a.kickoffUtc.localeCompare(b.kickoffUtc));
     },
   });

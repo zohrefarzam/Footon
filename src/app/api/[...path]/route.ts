@@ -14,11 +14,13 @@ async function handle(req: NextRequest, { params }: { params: Promise<{ path: st
 
   const send = (token: string) => {
     const headers: Record<string, string> = { authorization: `Bearer ${token}` };
-    for (const h of ["content-type", "idempotency-key"]) {
+    // accept: SignalR's Server-Sent Events transport (the match hub) is told apart by `text/event-stream`
+    for (const h of ["content-type", "idempotency-key", "accept"]) {
       const v = req.headers.get(h);
       if (v) headers[h] = v;
     }
-    return backend(target, { method: req.method, headers, body });
+    // the browser leaving (a closed live stream, a navigation) ends the backend call too
+    return backend(target, { method: req.method, headers, body, signal: req.signal });
   };
 
   // sliding session: a token that's gone or about to run out is refreshed before the call
@@ -33,9 +35,11 @@ async function handle(req: NextRequest, { params }: { params: Promise<{ path: st
   }
   if (!res) return new Response(null, { status: 502 });
 
+  const type = res.headers.get("content-type") ?? "application/json";
   return new Response(res.body, {
     status: res.status,
-    headers: { "content-type": res.headers.get("content-type") ?? "application/json" },
+    // a live stream must reach the browser event by event, never cached or buffered on the way
+    headers: type.startsWith("text/event-stream") ? { "content-type": type, "cache-control": "no-cache, no-transform", "x-accel-buffering": "no" } : { "content-type": type },
   });
 }
 

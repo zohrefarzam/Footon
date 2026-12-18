@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { sortChallenges, type ChallengeWithMatch } from "@/lib/challenges";
-import { myOpenChallengeOn, toChallenge, type Card } from "./challenges";
+import { myOpenChallengeOn, myPicks, toChallenge, type Card } from "./challenges";
 
 const card = (over: Partial<Card> = {}): Card => ({
   id: "c1",
@@ -11,7 +11,6 @@ const card = (over: Partial<Card> = {}): Card => ({
   members: [{ userId: "u1", name: "Sara", initial: "S" }],
   mine: true,
   joined: true,
-  rules: { stake: "free" },
   match: { id: "m1", homeTeam: { name: "Chelsea" }, awayTeam: { name: "Liverpool" }, status: "Scheduled", kickoffUtc: "2099-01-01T18:00:00Z" },
   ...over,
 });
@@ -69,5 +68,19 @@ describe("sortChallenges", () => {
 
   it("lists the most recently finished first", () => {
     expect(order([row("old", "finished", "2098-12-01T18:00:00Z"), row("new", "finished", "2098-12-30T18:00:00Z")])).toEqual(["new", "old"]);
+  });
+});
+
+describe("myPicks", () => {
+  const row = (you: boolean, picks: { market: string; pick: string; result?: string; multiplier?: number; points?: number }[]) =>
+    ({ userId: you ? "me" : "u2", name: "x", initial: "x", rank: 1, score: 0, right: 0, calls: 0, picks, you });
+
+  it("reads your coin-free picks back from your own table row", () => {
+    const d = { card: card(), payout: null, standings: [row(false, [{ market: "Result", pick: "2" }]), row(true, [{ market: "Score", pick: "2-1", result: "Won", multiplier: 7.5, points: 75 }, { market: "Nope", pick: "?" }])] };
+    expect(myPicks(d)).toEqual([{ id: "Score", type: "score", pick: "2-1", stake: 0, result: "right", multiplier: 7.5, points: 75 }]);
+  });
+
+  it("is empty before the table has you", () => {
+    expect(myPicks(undefined)).toEqual([]);
   });
 });

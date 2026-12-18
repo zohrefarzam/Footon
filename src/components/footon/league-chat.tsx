@@ -77,10 +77,16 @@ export function LeagueChat({
   members,
   closes = "دقیقهٔ ۹۰",
   onSend,
+  pinned,
+  pinnedKey,
 }: {
   chat: ChatData;
   members: Member[];
   closes?: string;
+  /** The live question, kept at the end of the thread (the newest thing in it). */
+  pinned?: React.ReactNode;
+  /** Changes when the pinned item does (a new question, its result): the thread follows it like a new message. */
+  pinnedKey?: string;
   /** Backend: messages come from `chat` (the server's thread) and go out through here. Friends' questions are off. Resolves false when it didn't send. */
   onSend?: (text: string) => Promise<boolean>;
 }) {
@@ -104,6 +110,11 @@ export function LeagueChat({
     if (shown.current !== null && all.length > shown.current) endRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
     shown.current = all.length;
   }, [all.length]);
+  const pinnedSeen = useRef(pinnedKey);
+  useEffect(() => {
+    if (pinnedKey && pinnedKey !== pinnedSeen.current) endRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    pinnedSeen.current = pinnedKey;
+  }, [pinnedKey]);
   useEffect(() => {
     if (asking) askRef.current?.focus();
   }, [asking]);
@@ -187,6 +198,7 @@ export function LeagueChat({
             </div>
           );
         })}
+        {pinned && <div className={all.length ? "mt-4" : ""}>{pinned}</div>}
         <div ref={endRef} className="scroll-mb-40" />
       </div>
 

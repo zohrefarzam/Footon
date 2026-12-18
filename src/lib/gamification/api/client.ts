@@ -25,7 +25,8 @@ import {
   type ShopCatalog as ShopCat,
 } from "../schemas";
 
-export type ApiErrorCode = "offline" | "server" | "conflict" | "unauthorized" | "insufficient_balance" | "invalid_response";
+/** `not_found`: the server doesn't know what the call is about (a question or match it never had). Final, never retried. */
+export type ApiErrorCode = "offline" | "server" | "conflict" | "unauthorized" | "insufficient_balance" | "invalid_response" | "not_found";
 
 export class ApiError extends Error {
   constructor(
@@ -145,6 +146,7 @@ export function createHttpApi(baseUrl: string): GamificationApi {
     }
     if (res.status === 409) throw new ApiError("conflict");
     if (res.status === 402) throw new ApiError("insufficient_balance");
+    if (res.status === 404) throw new ApiError("not_found", "HTTP 404");
     if (!res.ok) throw new ApiError("server", `HTTP ${res.status}`);
     return res.json();
   }

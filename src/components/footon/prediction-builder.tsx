@@ -7,7 +7,7 @@ import { Check, ChevronDown, ChevronUp, CircleDot, Flag, Goal, Lock, Pencil, Swo
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { PREDICTION_MIN_STAKE, STAKE_STEPS, formatCoins, marketPayout, payout, POINTS_PER_RIGHT_CALL } from "@/lib/economy";
+import { PREDICTION_MIN_STAKE, STAKE_STEPS, CHALLENGE_POINTS, challengePickPoints, formatCoins, marketPayout, payout, POINTS_PER_RIGHT_CALL } from "@/lib/economy";
 import type { ChallengeRules, Team } from "@/lib/mock-data";
 import {
   PREDICTION_LABELS,
@@ -86,6 +86,8 @@ export type PredictionBuilderProps = {
   initial?: Prediction[];
   /** The challenge's stake rules, when you play this match in one. */
   rules?: ChallengeRules & { league: string; setBy?: string };
+  /** Backend friends' challenge: picks cost no coins and score points (10 × multiplier), so no stakes, sheet or balance. */
+  challenge?: { league: string };
   balance: number;
   /** Backend: saves the slip. Resolves false when it didn't reach the server (the slip then stays open). */
   onLock?: (items: Prediction[]) => Promise<boolean>;
@@ -99,7 +101,8 @@ export type PredictionBuilderProps = {
  * Until kickoff the slip stays editable; after it, it reads back right / wrong.
  * A challenge can fix the stake per prediction and cap the total.
  */
-export function PredictionBuilder({ match: m, teams, initial = [], rules, balance, onLock, markets }: PredictionBuilderProps) {
+export function PredictionBuilder({ match: m, teams, initial = [], rules, challenge, balance, onLock, markets }: PredictionBuilderProps) {
+  const free = !!challenge;
   const open = m.status === "upcoming";
   const [items, setItems] = useState<Prediction[]>(initial);
   const [locked, setLocked] = useState(initial.length > 0);
@@ -111,7 +114,7 @@ export function PredictionBuilder({ match: m, teams, initial = [], rules, balanc
   const fixed = rules && rules.stake !== "free" ? rules.stake.fixed : undefined;
   const editing = open && !locked;
 
-  const minFor = (t: PredictionType) => fixed ?? PREDICTION_MIN_STAKE[t];
+  const minFor = (t: PredictionType) => (free ? 0 : (fixed ?? PREDICTION_MIN_STAKE[t]));
   const toggleType = (t: PredictionType) => {
     if (items.some((p) => p.type === t)) setItems((xs) => xs.filter((p) => p.type !== t));
     else {
@@ -142,6 +145,8 @@ export function PredictionBuilder({ match: m, teams, initial = [], rules, balanc
     const q = quote(p);
     return q ? marketPayout(p.stake, q.multiplier, markets?.boost) : markets ? 0 : payout(p.stake, m.boost);
   };
+  /** In a challenge: the points a right pick scores. The server's figures win (settled points, then the saved multiplier); the live quote only prices a pick not saved yet. */
+  const pointsOf = (p: Prediction) => (p.result === "right" && p.points != null ? p.points : challengePickPoints(p.multiplier ?? quote(p)?.multiplier ?? 1));
   const sides = teams ?? {
     home: { code: m.home.slice(0, 3).toUpperCase(), name: m.home },
     away: { code: m.away.slice(0, 3).toUpperCase(), name: m.away },
@@ -248,12 +253,17 @@ export function PredictionBuilder({ match: m, teams, initial = [], rules, balanc
       </div>
     );
   };
-  const lowStake = items.some((p) => p.stake < minFor(p.type));
-  const overCap = rules?.cap ? total - rules.cap : 0;
-  const short = total - balance;
+  const lowStake = !free && items.some((p) => p.stake < minFor(p.type));
+  const overCap = !free && rules?.cap ? total - rules.cap : 0;
+  const short = free ? 0 : total - balance;
+  const pointsTotal = items.reduce((s, p) => s + pointsOf(p), 0);
 
 
-  const totals = (
+  const totals = free ? (
+    <p className="text-xs text-muted-foreground">
+      اگه همه درست دربیان <span className="font-display text-sm font-bold text-foreground">{formatSigned(pointsTotal)}</span> امتیاز تو جدول چالش
+    </p>
+  ) : (
     <p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
       <span className="flex items-center gap-1.5">
         اگه همه درست دربیان <CoinAmount value={wins} className="text-[15px]" />
@@ -290,11 +300,15 @@ export function PredictionBuilder({ match: m, teams, initial = [], rules, balanc
           className="justify-between ps-5 pe-4"
         >
           <span>ثبت {formatNumber(items.length)} پیش‌بینی</span>
-          <span className="flex items-center gap-1 font-display text-base font-bold">
-            {formatCoins(total)}
-            <Coin className="size-4 text-[8px]" />
-            <span className="sr-only">سکه</span>
-          </span>
+          {free ? (
+            <span className="text-sm font-semibold">بی‌سکه</span>
+          ) : (
+            <span className="flex items-center gap-1 font-display text-base font-bold">
+              {formatCoins(total)}
+              <Coin className="size-4 text-[8px]" />
+              <span className="sr-only">سکه</span>
+            </span>
+          )}
         </Button>
       )}
       {short > 0 && (
@@ -338,7 +352,13 @@ export function PredictionBuilder({ match: m, teams, initial = [], rules, balanc
         </span>
       </div>
 
-      {rules && (
+      {challenge && (
+        <p className="text-xs text-muted-foreground">
+          {challenge.league}: پیش‌بینی‌ها سکه نمی‌خوان. هر کدوم درست باشه، {formatNumber(CHALLENGE_POINTS.perMultiplier)} برابر ضریبش امتیاز می‌گیری.
+        </p>
+      )}
+
+      {rules && !challenge && (
         <p className="text-xs text-muted-foreground">
           {rules.league}:{" "}
           {fixed ? (
@@ -417,9 +437,17 @@ export function PredictionBuilder({ match: m, teams, initial = [], rules, balanc
                   <TypeIcon type={p.type} className="text-muted-foreground" />
                   <div className="min-w-0 flex-1">
                     <p className={cn("truncate text-[15px] font-semibold", p.result === "wrong" && "text-muted-foreground")}>{predictionSummary(p, m.home, m.away)}</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">{formatCoins(p.stake)} سکه شرط</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{free ? `درست باشه، ${formatNumber(pointsOf(p))} امتیاز` : `${formatCoins(p.stake)} سکه شرط`}</p>
                   </div>
-                  {p.result === "right" ? (
+                  {free && p.result === "right" ? (
+                    <span className="flex flex-col items-end gap-0.5">
+                      <span className="flex items-center gap-1 text-xs font-semibold text-primary">
+                        <Check className="size-3.5" strokeWidth={3} aria-hidden="true" />
+                        درست
+                      </span>
+                      <span className="font-display text-[15px] font-bold text-primary">{formatSigned(pointsOf(p))}</span>
+                    </span>
+                  ) : free && !p.result ? null : p.result === "right" ? (
                     <span className="flex flex-col items-end gap-0.5">
                       <span className="flex items-center gap-1 text-xs font-semibold text-primary">
                         <Check className="size-3.5" strokeWidth={3} aria-hidden="true" />
@@ -451,7 +479,13 @@ export function PredictionBuilder({ match: m, teams, initial = [], rules, balanc
         className={cn("flex flex-col gap-2.5", editing && items.length > 0 && "sticky bottom-0 z-10 -mx-5 border-t border-line-strong bg-background px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]")}
       >
         {open && locked && items.length > 0 && totals}
-        {editing && items.length > 0 && (
+        {editing && items.length > 0 && free && (
+          <>
+            {totals}
+            {cta}
+          </>
+        )}
+        {editing && items.length > 0 && !free && (
           <>
             <button
               type="button"

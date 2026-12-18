@@ -18,6 +18,8 @@ type Props = {
   entry: number;
   players: number;
   rules: ChallengeRules;
+  /** Backend challenges: picks cost no coins (they score points). */
+  picksFree?: boolean;
   kickoff?: string;
   pool: string;
   balance: number;
@@ -32,7 +34,7 @@ type Props = {
  * prediction, cap, pool), lime Accept + secondary Decline. Accepting reveals
  * the predictions right here, so the next step is always on screen.
  */
-export function ChallengeGate({ league, from, entry, players, rules, kickoff, pool, balance, onAccept, children }: Props) {
+export function ChallengeGate({ league, from, entry, players, rules, picksFree, kickoff, pool, balance, onAccept, children }: Props) {
   const [state, setState] = useState<"pending" | "accepted" | "declined">("pending");
   const reduce = useReducedMotion();
   const short = entry - balance;
@@ -67,7 +69,9 @@ export function ChallengeGate({ league, from, entry, players, rules, kickoff, po
                 {
                   k: "هر پیش‌بینی",
                   v:
-                    rules.stake === "free" ? (
+                    picksFree ? (
+                      <span className="text-sm font-semibold">بی‌سکه</span>
+                    ) : rules.stake === "free" ? (
                       <span className="text-sm font-semibold">مبلغ با خودت</span>
                     ) : (
                       <CoinAmount value={rules.stake.fixed} className="text-base" />

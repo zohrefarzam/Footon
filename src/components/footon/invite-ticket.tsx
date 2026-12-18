@@ -16,10 +16,8 @@ export type TicketData = {
   link: string;
   /** The match, home first: «لیورپول - منچسترسیتی • ۲۱:۰۰». */
   match: string;
+  /** Each player pays it into the pot; one winner takes the whole pot. Predictions themselves cost no coins. */
   entry: number;
-  /** A fixed stake per prediction, or null when everyone picks their own. */
-  perCall: number | null;
-  cap: number;
   slots: number;
   joined: number;
   /** What the league plays on, as the form's switches have it (preview only; the Telegram image doesn't draw it). */
@@ -98,11 +96,11 @@ export function InviteTicket({ t, created = false, className }: { t: TicketData;
         </div>
         <div>
           <dt className="text-[11px] font-semibold opacity-70">هر پیش‌بینی</dt>
-          <dd className="font-display text-[22px] leading-tight font-bold">{t.perCall ? fmt(t.perCall) : "آزاد"}</dd>
+          <dd className="font-display text-[22px] leading-tight font-bold">بی‌سکه</dd>
         </div>
         <div>
-          <dt className="text-[11px] font-semibold opacity-70">سقف شرط</dt>
-          <dd className="font-display text-[22px] leading-tight font-bold">{fmt(t.cap)}</dd>
+          <dt className="text-[11px] font-semibold opacity-70">صندوق</dt>
+          <dd className="font-display text-[22px] leading-tight font-bold">یه برنده</dd>
         </div>
       </dl>
 
@@ -216,19 +214,19 @@ export function drawInviteTicket(ctx: CanvasRenderingContext2D, t: TicketData, f
   ctx.font = `500 36px ${fonts.sans}`;
   ctx.fillText("بیا ببینیم کی بهتر پیش‌بینی می‌کنه.", start, y + 460, w - 140);
 
-  // the numbers on the stub: entry (start), per prediction (middle), cap (end)
-  const cols: [string, string, number, CanvasTextAlign][] = [
-    ["ورودی", fmt(t.entry), start, "right"],
-    ["هر پیش‌بینی", t.perCall ? fmt(t.perCall) : "آزاد", x + w / 2, "center"],
-    ["سقف شرط", fmt(t.cap), end, "left"],
+  // the stub: entry (start), predictions are coin-free (middle), one winner takes the pot (end)
+  const cols: [string, string, number, CanvasTextAlign, number][] = [
+    ["ورودی", fmt(t.entry), start, "right", 84],
+    ["هر پیش‌بینی", "بی‌سکه", x + w / 2, "center", 64],
+    ["صندوق", "یه برنده", end, "left", 64],
   ];
-  for (const [label, value, cx, align] of cols) {
+  for (const [label, value, cx, align, size] of cols) {
     ctx.textAlign = align;
     ctx.fillStyle = C.inkSoft;
     ctx.font = `600 34px ${fonts.sans}`;
     ctx.fillText(label, cx, tear + 100);
     ctx.fillStyle = C.ink;
-    ctx.font = `800 84px ${fonts.display}`;
+    ctx.font = `800 ${size}px ${fonts.display}`;
     ctx.fillText(value, cx, tear + 200);
   }
 

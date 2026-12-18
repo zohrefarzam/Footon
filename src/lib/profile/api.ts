@@ -13,7 +13,8 @@ import type { Outcome } from "@/components/footon/form-bars";
 import type { Friend } from "@/components/footon/friend-list";
 import { getJson } from "@/lib/api/get";
 import { faTeamName } from "@/lib/team-names";
-import type { Team } from "@/lib/mock-data";
+import { performance as mockPerformance, type Team } from "@/lib/mock-data";
+import { PerformanceSchema, toPerformance, type Performance } from "@/lib/profile/performance";
 
 const n = z.coerce.number();
 
@@ -35,12 +36,16 @@ export const useFormStats = () =>
     },
   });
 
+const Club = z.object({ id: n, name: z.string(), logo: z.string().nullish() });
+
 const Friends = z.array(
   z.object({
     userId: z.string(),
     username: z.string(),
     fullName: z.string().nullish(),
-    favoriteClub: z.object({ id: n, name: z.string(), logo: z.string().nullish() }).nullish(),
+    favoriteClubs: z.array(Club).nullish(),
+    /** The older single-club shape, kept until every backend sends `favoriteClubs`. */
+    favoriteClub: Club.nullish(),
   }),
 );
 
@@ -53,7 +58,7 @@ export const useFriends = () =>
         id: f.userId,
         username: f.username,
         name: f.fullName ?? undefined,
-        club: f.favoriteClub ? { name: faTeamName(f.favoriteClub.name), logo: f.favoriteClub.logo ?? undefined } : undefined,
+        clubs: (f.favoriteClubs ?? (f.favoriteClub ? [f.favoriteClub] : [])).map((c) => ({ id: c.id, name: faTeamName(c.name), logo: c.logo ?? undefined })),
       })),
   });
 
@@ -137,9 +142,9 @@ export function useSaveClubs(idOf: Record<string, number>) {
   return (codes: string[]) => void m.mutateAsync(codes).catch(() => {});
 }
 
-const Me = z.object({ displayName: z.string().nullish(), username: z.string(), initial: z.string().nullish(), avatarUrl: z.string().nullish(), phoneNumber: z.string().nullish() });
+const Me = z.object({ id: z.string(), displayName: z.string().nullish(), username: z.string(), initial: z.string().nullish(), avatarUrl: z.string().nullish(), phoneNumber: z.string().nullish() });
 
-export type CurrentUser = { name: string; initial: string; avatarUrl?: string; /** Phone number, else the username: the quiet line under the name. */ sub?: string };
+export type CurrentUser = { id: string; name: string; initial: string; avatarUrl?: string; /** Phone number, else the username: the quiet line under the name. */ sub?: string };
 
 /** Who is signed in (identity service `users/me`): name, initial, avatar, phone. */
 export const useCurrentUser = (enabled = true) =>
@@ -150,6 +155,22 @@ export const useCurrentUser = (enabled = true) =>
     queryFn: async (): Promise<CurrentUser> => {
       const u = await getJson("identity/users/me", Me);
       const name = u.displayName?.trim() || u.username;
-      return { name, initial: u.initial?.trim() || name.slice(0, 1), avatarUrl: u.avatarUrl ?? undefined, sub: u.phoneNumber ?? u.username };
+      return { id: u.id, name, initial: u.initial?.trim() || name.slice(0, 1), avatarUrl: u.avatarUrl ?? undefined, sub: u.phoneNumber ?? u.username };
     },
   });
+
+/**
+ * Your prediction record (`predictions/users/{id}/performance`), keyed by the
+ * signed-in user's id. Without the backend it reads the mock record.
+ */
+export function usePerformance() {
+  const live = Boolean(process.env.NEXT_PUBLIC_GAMIFICATION_API);
+  const id = useCurrentUser(live).data?.id;
+  return useQuery({
+    queryKey: ["profile", "performance", live ? id : "mock"],
+    enabled: !live || Boolean(id),
+    staleTime: 60_000,
+    queryFn: async (): Promise<Performance> =>
+      live ? toPerformance(await getJson(`predictions/users/${encodeURIComponent(id!)}/performance`, PerformanceSchema)) : mockPerformance,
+  });
+}

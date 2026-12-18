@@ -11,19 +11,21 @@ import { StreakCounter } from "@/components/footon/gamification/streak";
 import { LogoutDialog } from "@/components/footon/logout-button";
 import { PitchMarkings } from "@/components/footon/pitch-markings";
 import { Card } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { HashTabs } from "@/components/footon/hash-tabs";
+import { TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ordinal } from "@/lib/utils";
 import { formatNumber } from "@/lib/format";
 
 export type ProfileCard = { name: string; points: number; pointsLabel: string; rank?: number; size: number; week: number; promote: number; relegate: number };
 export type ProfileForm = { results: Outcome[]; wins: number; losses: number; voids: number };
 
-/** Profile: the silver division card, then Stats • Badges • Clubs • Friends. The data comes in as props (mock or server); `clubs` is the Clubs tab. */
+/** Profile: the silver division card, then Stats • Performance • Badges • Clubs • Friends. The data comes in as props (mock or server); `clubs` is the Clubs tab. */
 export function ProfileView({
   card,
   form,
   clubs,
   friends,
+  performance,
   account,
 }: {
   card: ProfileCard;
@@ -31,6 +33,8 @@ export function ProfileView({
   clubs: React.ReactNode;
   /** The Friends tab. */
   friends: React.ReactNode;
+  /** The «عملکرد» tab (`PerformanceView`); `/me#performance` opens on it. */
+  performance: React.ReactNode;
   /** Signed in (backend): who you are, at the top of the card, with the log-out pill. Without it the card keeps its decorative avatar. */
   account?: { name: string; initial: string; avatarUrl?: string; sub?: string };
 }) {
@@ -107,9 +111,10 @@ export function ProfileView({
         </section>
       </div>
 
-      <Tabs defaultValue="stats" className="flex flex-col gap-4">
+      <HashTabs defaultValue="stats" values={["stats", "performance", "badges", "clubs", "friends"]} className="flex flex-col gap-4">
         <TabsList>
           <TabsTrigger value="stats">آمار</TabsTrigger>
+          <TabsTrigger value="performance">عملکرد</TabsTrigger>
           <TabsTrigger value="badges">نشان‌ها</TabsTrigger>
           <TabsTrigger value="clubs">تیم‌ها</TabsTrigger>
           <TabsTrigger value="friends">دوستان</TabsTrigger>
@@ -133,6 +138,8 @@ export function ProfileView({
           </Card>
         </TabsContent>
 
+        <TabsContent value="performance">{performance}</TabsContent>
+
         <TabsContent value="badges" className="flex flex-col gap-4">
           <PinnedBadges />
           <MyClubLink />
@@ -145,7 +152,7 @@ export function ProfileView({
         <TabsContent value="friends">
           {friends}
         </TabsContent>
-      </Tabs>
+      </HashTabs>
     </AppShell>
   );
 }

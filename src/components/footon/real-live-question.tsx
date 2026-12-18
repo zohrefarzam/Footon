@@ -6,11 +6,13 @@ import { ComboMeter } from "@/components/footon/gamification/combo-meter";
 import { QuestionCard } from "@/components/footon/question-card";
 import { Card as Panel } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { LiveDot } from "@/components/footon/live";
+import { useLiveSocket } from "@/lib/realtime/use-live-socket";
 import { formatNumber } from "@/lib/format";
 import { useAnswerQuestion, useCurrentQuestion, useLiveStats, type CurrentQuestion } from "@/lib/slips/live";
 import { RESULT_WAIT_MS, useLiveMemory } from "@/lib/slips/live-memory";
 
-function OpenCard({ matchId, kickoffAt, q, rightNow, clock }: { matchId: string; kickoffAt: string; q: Extract<CurrentQuestion, { kind: "open" }>; rightNow: number; clock: number }) {
+function OpenCard({ matchId, kickoffAt, q, rightNow, clock, compact = false }: { matchId: string; kickoffAt: string; q: Extract<CurrentQuestion, { kind: "open" }>; rightNow: number; clock: number; compact?: boolean }) {
   const answer = useAnswerQuestion(matchId, q.id);
   const remember = useLiveMemory((m) => m.remember);
   const onAnswer = async (a: "yes" | "no") => {
@@ -19,7 +21,7 @@ function OpenCard({ matchId, kickoffAt, q, rightNow, clock }: { matchId: string;
     if (saved) remember(matchId, { id: q.id, index: q.question.index, total: q.question.total, text: q.question.text, myAnswer: a, rightBefore: rightNow, at: clock || Date.now() });
     return saved;
   };
-  return <QuestionCard question={q.question} initialAnswer={q.myAnswer} onAnswer={onAnswer} reward={{ matchId, questionId: q.id, kickoffAt }} />;
+  return <QuestionCard question={q.question} initialAnswer={q.myAnswer} onAnswer={onAnswer} reward={{ matchId, questionId: q.id, kickoffAt }} compact={compact} />;
 }
 
 const word = (a: "yes" | "no") => (a === "yes" ? "بله" : "نه");
@@ -78,6 +80,7 @@ function ResultCard({ q }: { q: Extract<CurrentQuestion, { kind: "waiting" | "do
 
 /** The live question on the backend: the card while one is open, its result once it closes, your tally under it. Your answer also earns XP through the gamification server. */
 export function RealLiveQuestion({ matchId, kickoffAt }: { matchId: string; kickoffAt: string }) {
+  useLiveSocket(matchId);
   const { data: q } = useCurrentQuestion(matchId);
   const mine = useLiveMemory((m) => m.byMatch[matchId]);
   // the fallback is for a question the server no longer shows (or replaced)
@@ -129,4 +132,35 @@ export function RealLiveQuestion({ matchId, kickoffAt }: { matchId: string; kick
       )}
     </>
   );
+}
+
+/**
+ * The live question inside a challenge's chat, kept at the end of the thread: the compact card while it's open
+ * (answer right there: Yes lime, No dark, same flow and XP as the Predict tab), then how it went once it closes.
+ * Nothing before kickoff or when no question has come yet: the chat stays a chat. The live hub
+ * (`useLiveSocket`) refetches it the moment a question opens or resolves.
+ */
+export function ChatLiveQuestion({ matchId, kickoffAt, live }: { matchId: string; kickoffAt: string; live: boolean }) {
+  const { data: q } = useCurrentQuestion(matchId, live);
+  const statsQuery = useLiveStats(matchId, q?.kind === "waiting", live);
+  if (!live || !q) return null;
+  return (
+    <section aria-label="سؤال زنده" className="flex flex-col gap-2">
+      <p className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+        <LiveDot />
+        سؤال زنده برای همهٔ لیگ
+      </p>
+      {q.kind === "open" ? (
+        <OpenCard key={q.id} matchId={matchId} kickoffAt={kickoffAt} q={q} rightNow={statsQuery.data?.right ?? 0} clock={statsQuery.dataUpdatedAt} compact />
+      ) : (
+        <ResultCard key={q.id} q={q} />
+      )}
+    </section>
+  );
+}
+
+/** What the chat's pinned question is showing, for the thread to follow it when it changes. */
+export function useChatLiveKey(matchId: string, live: boolean) {
+  const { data: q } = useCurrentQuestion(matchId, live);
+  return live && q ? `${q.id}:${q.kind}` : undefined;
 }

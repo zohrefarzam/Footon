@@ -11,6 +11,7 @@ import { z } from "zod";
 import { UtcString } from "@/lib/utc";
 
 import { getJson } from "@/lib/api/get";
+import { useHubConnected } from "@/lib/realtime/use-live-socket";
 import { ApiError } from "@/lib/gamification/api/client";
 import { formatNumber } from "@/lib/format";
 import type { LiveQuestion } from "@/components/footon/question-card";
@@ -62,11 +63,16 @@ export type CurrentQuestion =
   | { kind: "open"; id: string; question: LiveQuestion; myAnswer: "yes" | "no" | null }
   | { kind: "waiting" | "done"; id: string; index: number; total: number; text: string; myAnswer: "yes" | "no" | null; correct: "yes" | "no" | null; outcome: "right" | "wrong" | "void" | null };
 
-/** The open question, polled; null when none is open (the server answers 204). */
-export const useCurrentQuestion = (matchId: string) =>
+/**
+ * The open question; null when none is open (the server answers 204). The live hub refetches it the moment
+ * something changes (`useLiveSocket`); the poll is the fallback: every 5s without the hub, every 30s with it.
+ * `enabled: false` (a match that hasn't started) asks nothing.
+ */
+export const useCurrentQuestion = (matchId: string, enabled = true) =>
   useQuery({
     queryKey: ["live", "question", matchId],
-    refetchInterval: 5_000,
+    enabled,
+    refetchInterval: useHubConnected() ? 30_000 : 5_000,
     queryFn: async (): Promise<CurrentQuestion | null> => {
       const res = await fetch(`/api/predictions/live/${matchId}/questions/current`);
       if (res.status === 204) return null;
@@ -97,8 +103,10 @@ export const useCurrentQuestion = (matchId: string) =>
 const Me = z.object({ calls: n, right: n, points: n, streak: n });
 
 /** Your tally on this match. `fast` polls quickly while a result is still being waited on. */
-export const useLiveStats = (matchId: string, fast = false) =>
-  useQuery({ queryKey: ["live", "me", matchId], queryFn: () => getJson(`predictions/live/${matchId}/me`, Me), refetchInterval: fast ? 4_000 : 15_000 });
+export function useLiveStats(matchId: string, fast = false, enabled = true) {
+  const pushed = useHubConnected();
+  return useQuery({ queryKey: ["live", "me", matchId], enabled, queryFn: () => getJson(`predictions/live/${matchId}/me`, Me), refetchInterval: fast ? 4_000 : pushed ? 30_000 : 15_000 });
+}
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

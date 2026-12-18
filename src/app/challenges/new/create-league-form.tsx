@@ -14,8 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
-import { COSTS, ENTRY_TIERS, STAKE_STEPS, splitPool } from "@/lib/economy";
-import { cn } from "@/lib/utils";
+import { COSTS, ENTRY_TIERS, challengePot } from "@/lib/economy";
 import { league, type Match } from "@/lib/mock-data";
 import { useProgress } from "@/lib/gamification/queries";
 import { useCreateChallenge } from "@/lib/slips/challenges";
@@ -49,16 +48,11 @@ export function CreateLeagueForm({ balance: mockBalance, matchId }: { balance: n
   const [name, setName] = useState(live ? "" : league.name);
   const [stakeIndex, setStakeIndex] = useState(1);
   const entry = ENTRY_TIERS[stakeIndex];
-  const split = splitPool(entry, SLOTS + 1);
+  const pot = challengePot(entry, SLOTS + 1);
   const cost = COSTS.createLeague + entry;
   const short = cost - balance;
   const [modes, setModes] = useState<Record<string, boolean>>({ system: true, friends: true, pre: false });
   const [copied, setCopied] = useState(false);
-  /** Stake rules for every prediction in the league: fixed per call, and a total cap per player. */
-  const [fixedStake, setFixedStake] = useState(false);
-  const [perCall, setPerCall] = useState<number>(STAKE_STEPS[1]);
-  const [capIndex, setCapIndex] = useState(ENTRY_TIERS.length - 1);
-  const cap = ENTRY_TIERS[capIndex];
 
   const ticket: TicketData = {
     name,
@@ -66,8 +60,6 @@ export function CreateLeagueForm({ balance: mockBalance, matchId }: { balance: n
     link: live ? (made?.link ?? "") : league.link,
     match: picked ? `${matchup(picked.home.name, picked.away.name)} • ${picked.kickoff}` : live ? "یه بازی انتخاب کن" : `${matchup("لیورپول", "منچسترسیتی")} • امشب ۲۱:۰۰`,
     entry,
-    perCall: fixedStake ? perCall : null,
-    cap,
     slots: SLOTS,
     joined: 0,
     modes: MODES.filter((m) => modes[m.id]).map((m) => m.label),
@@ -87,7 +79,7 @@ export function CreateLeagueForm({ balance: mockBalance, matchId }: { balance: n
     if (!picked) return;
     setCreating(true);
     setFailed(false);
-    const c = await createChallenge({ matchId: picked.id, name: name.trim(), entry, fixedStake: fixedStake ? perCall : null, cap });
+    const c = await createChallenge({ matchId: picked.id, name: name.trim(), entry });
     setCreating(false);
     if (c) setMade(c);
     else setFailed(true);
@@ -130,8 +122,8 @@ export function CreateLeagueForm({ balance: mockBalance, matchId }: { balance: n
           ))}
         </div>
         <p className="text-xs text-muted-foreground" aria-live="polite">
-          با {fmt(SLOTS + 1)} نفر: صندوق <span className="font-display text-sm font-bold text-live">{fmt(split.pool)}</span>، {fmt(split.burned)} می‌سوزه،
-          برنده <span className="font-display text-sm font-bold text-live">{fmt(split.payouts[0])}</span> می‌بره. برنده را امتیاز تعیین می‌کنه.
+          با {fmt(SLOTS + 1)} نفر صندوق <span className="font-display text-sm font-bold text-live">{fmt(pot)}</span> میشه و یه نفر همه‌اش را می‌بره. برنده را
+          امتیاز تعیین می‌کنه؛ خود پیش‌بینی‌ها سکه نمی‌خوان.
         </p>
       </div>
 
@@ -151,63 +143,6 @@ export function CreateLeagueForm({ balance: mockBalance, matchId }: { balance: n
               />
             </CardRow>
           ))}
-        </Card>
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <span className="text-[13px] font-medium text-muted-foreground">مبلغ پیش‌بینی‌ها</span>
-        <Card className="overflow-hidden rounded-lg">
-          <CardRow className="py-3.5">
-            <label htmlFor="fixed-stake" className="flex-1 cursor-pointer">
-              <span className="block text-[15px] font-semibold">مبلغ یکسان برای همه</span>
-              <span className="mt-0.5 block text-xs text-muted-foreground">
-                {fixedStake ? "همهٔ پیش‌بینی‌ها همین مبلغ پایین را دارن" : "هر کسی مبلغ خودش را انتخاب می‌کنه"}
-              </span>
-            </label>
-            <Switch id="fixed-stake" checked={fixedStake} onCheckedChange={setFixedStake} />
-          </CardRow>
-          {fixedStake && (
-            <CardRow className="animate-in-up gap-1.5 py-3">
-              <span id="per-call-label" className="sr-only">
-                مبلغ هر پیش‌بینی
-              </span>
-              <div role="radiogroup" aria-labelledby="per-call-label" className="flex flex-1 gap-1.5">
-                {STAKE_STEPS.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    role="radio"
-                    aria-checked={perCall === s}
-                    onClick={() => setPerCall(s)}
-                    className={cn(
-                      "h-9 flex-1 rounded-sm border font-display text-[15px] font-bold outline-none transition-[transform,background-color,border-color,color] duration-150 ease-spring active:scale-95 focus-visible:ring-[3px] focus-visible:ring-ring/60",
-                      perCall === s ? "border-primary-line bg-primary-soft text-primary" : "border-line-strong bg-surface-2 text-muted-foreground",
-                    )}
-                  >
-                    {fmt(s)}
-                  </button>
-                ))}
-              </div>
-            </CardRow>
-          )}
-          <div className="flex flex-col gap-3 border-t border-line px-4 py-3.5">
-            <div className="flex items-baseline justify-between">
-              <span id="cap-label" className="text-[15px] font-semibold">
-                بیشترین شرط یک بازیکن
-              </span>
-              <span className="font-display text-base font-bold text-live">{fmt(cap)}</span>
-            </div>
-            <Slider
-              aria-labelledby="cap-label"
-              min={0}
-              max={ENTRY_TIERS.length - 1}
-              step={1}
-              value={[capIndex]}
-              onValueChange={([v]) => setCapIndex(v)}
-              className="px-3"
-            />
-            <p className="text-xs text-muted-foreground">جمع شرط‌هاش روی این بازی.</p>
-          </div>
         </Card>
       </div>
 

@@ -5,6 +5,8 @@
 import type { Outcome } from "@/components/footon/form-bars";
 import type { LiveQuestion } from "@/components/footon/question-card";
 import type { Prediction } from "@/lib/predictions";
+import type { Standing as GlobalStanding } from "@/lib/leaderboard/standing";
+import type { Performance } from "@/lib/profile/performance";
 
 /** `colors` = [shirt, trim]; drives the placeholder crest. */
 /** `popular`: a club most players follow; pickers can lead with it (set from the admin panel). */
@@ -713,11 +715,71 @@ export const people: Record<string, string> = {
 };
 
 /** Your friends on Profile's Friends tab (the backend's `GET /friends`). */
-export const friends: { id: string; username: string; name?: string; club?: { name: string; logo?: string } }[] = [
-  { id: "u-sara", username: "sara", name: "سارا", club: { name: "پرسپولیس" } },
-  { id: "u-reza", username: "reza_k", name: "رضا", club: { name: "استقلال" } },
-  { id: "u-nima", username: "nima90" },
+export const friends: { id: string; username: string; name?: string; clubs: { id: number; name: string; logo?: string }[] }[] = [
+  {
+    id: "u-sara",
+    username: "sara",
+    name: "سارا",
+    clubs: [
+      { id: 541, name: "رئال مادرید", logo: "https://media.api-sports.io/football/teams/541.png" },
+      { id: 40, name: "لیورپول", logo: "https://media.api-sports.io/football/teams/40.png" },
+    ],
+  },
+  {
+    id: "u-reza",
+    username: "reza_k",
+    name: "رضا",
+    clubs: [
+      { id: 50, name: "منچسترسیتی", logo: "https://media.api-sports.io/football/teams/50.png" },
+      { id: 529, name: "بارسلونا", logo: "https://media.api-sports.io/football/teams/529.png" },
+      { id: 42, name: "آرسنال", logo: "https://media.api-sports.io/football/teams/42.png" },
+      { id: 49, name: "چلسی", logo: "https://media.api-sports.io/football/teams/49.png" },
+    ],
+  },
+  { id: "u-nima", username: "nima90", clubs: [] },
 ];
+
+/** Your place among every player (the backend's `users/{id}/standing`), for the leaderboard. */
+export const standing: GlobalStanding = { rank: 1248, points: 640, exactScores: 2, right: 9, calls: 15, movement: 12, hitRate: 60 };
+
+/** Your prediction record (the backend's `users/{id}/performance`), for Profile's «عملکرد» tab and Home's recap. */
+export const performance: Performance = {
+  won: 14,
+  lost: 9,
+  voids: 2,
+  right: 48,
+  calls: 78,
+  pctRight: 62,
+  exactScores: 3,
+  // best rate first, as `toPerformance` sorts them
+  markets: [
+    { type: "red", label: "کارت قرمز", right: 1, calls: 1, pctRight: 100 },
+    { type: "corners", label: "کرنرها", right: 9, calls: 13, pctRight: 69 },
+    { type: "penalty", label: "پنالتی", right: 2, calls: 3, pctRight: 67 },
+    { type: "result", label: "برد / مساوی", right: 17, calls: 26, pctRight: 65 },
+    { type: "goals", label: "گل‌ها", right: 11, calls: 18, pctRight: 61 },
+    { type: "yellows", label: "کارت زرد", right: 5, calls: 9, pctRight: 56 },
+    { type: "score", label: "نتیجهٔ دقیق", right: 3, calls: 8, pctRight: 38 },
+  ],
+  avgWinningMultiplier: 2.4,
+  bestSlipPoints: 350,
+  live: { answered: 40, right: 26 },
+  form: {
+    pctRight: 60,
+    won: 3,
+    lost: 1,
+    voids: 1,
+    matches: [
+      { id: "f1", home: "لیورپول", away: "آرسنال", kickoffUtc: "2026-12-16T19:30:00Z", result: "W", points: 150, right: 3, calls: 4 },
+      { id: "f2", home: "رئال مادرید", away: "بارسلونا", kickoffUtc: "2026-12-14T20:00:00Z", result: "W", points: 100, right: 2, calls: 3 },
+      { id: "f3", home: "منچسترسیتی", away: "چلسی", kickoffUtc: "2026-12-13T17:30:00Z", result: "L", points: 0, right: 0, calls: 2 },
+      { id: "f4", home: "اینتر", away: "میلان", kickoffUtc: "2026-12-11T19:45:00Z", result: "V", points: 0, right: 0, calls: 1 },
+      { id: "f5", home: "بایرن مونیخ", away: "دورتموند", kickoffUtc: "2026-12-09T17:30:00Z", result: "W", points: 50, right: 1, calls: 2 },
+      { id: "f6", home: "پرسپولیس", away: "استقلال", kickoffUtc: "2026-12-06T15:00:00Z", result: "W", points: 200, right: 4, calls: 5 },
+    ],
+  },
+  coins: { staked: 6200, payout: 7450, net: 1250, roiPct: 20 },
+};
 
 export const profile = {
   name: "تو",

@@ -21,7 +21,7 @@ import { toMatchPage } from "@/lib/football/match";
 import { useMatchBundle } from "@/lib/football/queries";
 import { useProgress } from "@/lib/gamification/queries";
 import Link from "next/link";
-import { useChallengeTakesMatch, useMyChallengeOn } from "@/lib/slips/challenges";
+import { myPicks, useChallengeDetail, useChallengeTakesMatch, useMyChallengeOn, useSaveChallengePicks } from "@/lib/slips/challenges";
 import { useMarkets, useSaveSlip, useSlip } from "@/lib/slips/api";
 import type { Match } from "@/lib/mock-data";
 
@@ -47,9 +47,15 @@ function useKickedOff(kickoffAt?: string) {
  * Before kickoff: the builder. From kickoff: the live questions (each open until its own
  * minute) come first, and the pre-match slip reads back locked.
  */
-export function RealPredict({ m, inChallenge = false }: { m: Match; inChallenge?: boolean }) {
-  const slip = useSlip(m.id);
-  const save = useSaveSlip(m.id);
+export function RealPredict({ m, challenge }: { m: Match; challenge?: { id: string; league: string } }) {
+  const inChallenge = !!challenge;
+  const solo = useSlip(m.id);
+  const saveSolo = useSaveSlip(m.id);
+  // in a challenge the picks are coin-free and live on the challenge (`PUT /challenges/{id}/picks`), read back from your table row
+  const detail = useChallengeDetail(challenge?.id ?? "");
+  const savePicks = useSaveChallengePicks(challenge?.id ?? "");
+  const slip = inChallenge ? { isPending: detail.isPending, data: detail.data && { editable: true, picks: myPicks(detail.data) } } : solo;
+  const save = inChallenge ? savePicks : saveSolo;
   const markets = useMarkets(m.id);
   const big = (markets.data?.boost ?? 1) > 1;
   const balance = useProgress().data?.coins.free ?? 0;
@@ -92,6 +98,7 @@ export function RealPredict({ m, inChallenge = false }: { m: Match; inChallenge?
           balance={balance}
           onLock={lockIn}
           markets={markets.data}
+          challenge={challenge && { league: challenge.league }}
         />
       )}
       {before && !mine && !inChallenge && <ChallengeCta matchId={m.id} />}

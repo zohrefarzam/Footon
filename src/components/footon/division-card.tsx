@@ -88,7 +88,7 @@ export function DivisionCard({ division: d, className }: { division: Division; c
       )}
     >
       <span className="flex items-center gap-3">
-        <LeagueBadge name={d.name} tone="silver" />
+        <LeagueBadge name={d.name} tone="division" />
         <span className="min-w-0 flex-1">
           <span className="block text-[15px] font-semibold">دستهٔ {d.name}</span>
           <span className="mt-0.5 block text-xs text-muted-foreground">

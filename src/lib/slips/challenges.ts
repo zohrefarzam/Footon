@@ -18,6 +18,7 @@ import type { ChallengeWithMatch } from "@/lib/challenges";
 import type { Challenge, Invite } from "@/lib/mock-data";
 import type { InviteWithMatch } from "@/components/footon/invite-strip";
 import { newIdempotencyKey } from "@/lib/gamification/outbox";
+import { gamificationKeys } from "@/lib/gamification/queries";
 import type { Prediction } from "@/lib/predictions";
 import { MARKET_OF, toPicks } from "./api";
 import { toServiceMatch } from "./match";
@@ -205,6 +206,8 @@ export function useSaveChallengePicks(id: string) {
 }
 
 export type NewChallenge = { matchId: string; name: string; entry: number };
+/** The challenge as the server made it: the ticket shows these, not the form's own values. */
+export type MadeChallenge = { id: string; code: string; link: string; name: string; entry: number; players: number; pot: number };
 
 /** Creates a challenge; resolves with it (id, invite code and link) or null when the server said no. */
 export function useCreateChallenge() {
@@ -215,9 +218,14 @@ export function useCreateChallenge() {
       if (!res.ok) throw new ApiError(res.status === 402 ? "insufficient_balance" : "server", `HTTP ${res.status}`);
       return Detail.parse(await res.json()).challenge;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["challenges"] }),
+    // the entry left your wallet: the balance on screen is the server's again
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ["challenges"] }), qc.invalidateQueries({ queryKey: gamificationKeys.progress })]),
   });
-  return (body: NewChallenge) => m.mutateAsync(body).then((c) => ({ id: c.id, code: c.inviteCode ?? "", link: linkOf(c) }), () => null);
+  return (body: NewChallenge) =>
+    m.mutateAsync(body).then(
+      (c): MadeChallenge => ({ id: c.id, code: c.inviteCode ?? "", link: linkOf(c), name: c.name, entry: c.entry, players: c.members.length, pot: c.pot ?? c.entry * c.members.length }),
+      () => null,
+    );
 }
 
 const Messages = z.object({

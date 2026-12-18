@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, Clock } from "lucide-react";
 
 import { AppShell } from "@/components/footon/app-shell";
 import { RankStrip, toPromotion, type Division } from "@/components/footon/division-card";
@@ -14,6 +14,23 @@ import { formatNumber } from "@/lib/format";
 import type { Standing } from "@/lib/leaderboard/standing";
 
 export type FriendsLeague = { id: string; name: string; href?: string; sub: string; rank?: number; won?: boolean };
+
+function HeaderStat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col items-center gap-1 py-3 [&+&]:border-s [&+&]:border-line">
+      <dt className="order-2 text-[11px] text-muted-foreground">{label}</dt>
+      <dd className="order-1 font-display text-[22px] leading-none font-bold">{value}</dd>
+    </div>
+  );
+}
+
+/** The week's rule in one line, saying only the zones the division has. */
+function ruleLine(d: Division) {
+  const up = d.promote > 0 ? `${formatNumber(d.promote)} نفر اول میرن دستهٔ بالاتر` : "";
+  const down = d.relegate > 0 ? `${formatNumber(d.relegate)} نفر آخر میان پایین` : "";
+  const zones = [up, down].filter(Boolean).join(" و ");
+  return `${zones ? `آخر هفته ${zones}. ` : ""}فقط پیش‌بینی درست امتیاز داره.`;
+}
 
 const rowClass = "flex items-center gap-3 px-4 py-3.5 [&+&]:border-t [&+&]:border-line";
 
@@ -38,44 +55,59 @@ export function LeaderboardBoard({
 }) {
   const you = d.rows.find((r) => r.you);
   const need = serverNeed ?? toPromotion(d);
+  const inZone = Boolean(you?.rank && d.promote > 0 && you.rank <= d.promote);
+  const dropping = Boolean(you?.rank && d.relegate > 0 && you.rank > d.size - d.relegate);
 
   return (
     <AppShell>
-      <header className="floodlight relative isolate flex flex-col gap-4 overflow-hidden rounded-2xl border border-line-strong bg-surface p-4">
+      <header className="floodlight relative isolate flex flex-col overflow-hidden rounded-2xl border border-line-strong bg-surface">
         <PitchMarkings variant="box" corners className="-z-10" />
-        <div className="flex items-center gap-3">
-          <LeagueBadge name={d.name} tone="silver" size="lg" />
+        <div className="flex items-center gap-3 px-4 pt-4">
+          <LeagueBadge name={d.name} tone="division" size="lg" />
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
-              هفتهٔ {formatNumber(d.week)} • {d.endsIn} تا پایان
+            <h1 className="text-[22px] leading-tight font-bold">دستهٔ {d.name}</h1>
+            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+              <span>هفتهٔ {formatNumber(d.week)}</span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-live-soft px-2 py-0.5 font-medium text-live">
+                <Clock className="size-3" aria-hidden="true" />
+                {d.endsIn} تا پایان هفته
+              </span>
             </p>
-            <h1 className="mt-0.5 font-display text-[32px] leading-none font-bold tracking-[0.02em] uppercase">دستهٔ {d.name}</h1>
           </div>
         </div>
-        {you?.rank && (
+
+        {you?.rank ? (
           <>
-            <div className="flex items-end justify-between gap-4">
-              <p className="font-display text-[64px] leading-[0.85] font-bold text-primary">
+            <div className="flex items-end gap-3 px-4 pt-5 pb-4">
+              <p className="font-display text-[64px] leading-[0.8] font-bold text-primary">
+                <span className="sr-only">جای تو: </span>
                 {ordinal(you.rank)}
-                <span className="ms-2 text-2xl text-muted-foreground">از {formatNumber(d.size)}</span>
               </p>
-              <dl className="flex gap-4 pb-1 text-end">
-                <div className="flex flex-col-reverse">
-                  <dt className="text-[11px] text-muted-foreground">امتیاز</dt>
-                  <dd className="font-display text-[26px] leading-none font-bold">{formatNumber(you.points)}</dd>
-                </div>
-                <div className="flex flex-col-reverse">
-                  <dt className="text-[11px] text-muted-foreground">تا صعود</dt>
-                  <dd className="font-display text-[26px] leading-none font-bold">{need ? formatNumber(need) : "صعود"}</dd>
-                </div>
-              </dl>
+              <p className="pb-1 text-sm text-muted-foreground">از {formatNumber(d.size)} نفر</p>
+              {inZone && (
+                <span className="ms-auto mb-1 inline-flex items-center gap-1 rounded-full border border-primary-line bg-primary-soft px-2.5 py-1 text-xs font-semibold text-primary">
+                  <ArrowUp className="size-3.5" strokeWidth={2.6} aria-hidden="true" />
+                  منطقهٔ صعود
+                </span>
+              )}
+              {dropping && (
+                <span className="ms-auto mb-1 inline-flex items-center gap-1 rounded-full bg-loss-soft px-2.5 py-1 text-xs font-semibold text-loss">
+                  <ArrowDown className="size-3.5" strokeWidth={2.6} aria-hidden="true" />
+                  منطقهٔ سقوط
+                </span>
+              )}
             </div>
-            <RankStrip rank={you.rank} size={d.size} promote={d.promote} relegate={d.relegate} />
-            <p className="text-xs text-muted-foreground">
-              آخر هفته {formatNumber(d.promote)} نفر اول یه دسته میرن بالا و {formatNumber(d.relegate)} نفر آخر میان پایین. فقط پیش‌بینی درست امتیاز داره.
-            </p>
+            {d.size >= 5 && <RankStrip rank={you.rank} size={d.size} promote={d.promote} relegate={d.relegate} className="mx-4 mb-4" />}
+            <dl className="grid auto-cols-fr grid-flow-col border-t border-line bg-background/40">
+              <HeaderStat label="امتیاز" value={formatNumber(you.points)} />
+              <HeaderStat label="درست" value={`${formatNumber(you.right ?? 0)} از ${formatNumber(you.calls ?? 0)}`} />
+              {d.promote > 0 && !inZone && need ? <HeaderStat label="امتیاز تا صعود" value={formatNumber(need)} /> : null}
+            </dl>
           </>
+        ) : (
+          <p className="px-4 pt-4 pb-4 text-sm text-muted-foreground">با اولین پیش‌بینیِ این هفته جات توی جدول معلوم میشه.</p>
         )}
+        <p className="border-t border-line px-4 py-3 text-xs leading-relaxed text-muted-foreground">{ruleLine(d)}</p>
       </header>
 
       {standing && <StandingCard standing={standing} />}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import Link from "next/link";
 import { Check, Link2 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -49,7 +49,15 @@ const MODES = [
  * Creating costs coins on top of your own first entry. If you're short, the
  * button says so and points to ways to earn; it never offers a purchase.
  */
-export function CreateLeagueForm({
+export function CreateLeagueForm(props: { balance: number; matchId?: string }) {
+  const { bfcacheId } = useRouter();
+  const [visit, setVisit] = useState(0);
+  // cacheComponents hides a left route in <Activity> with its state kept: start every visit blank, back/forward included
+  useLayoutEffect(() => () => setVisit((v) => v + 1), []);
+  return <CreateLeagueFormBody key={`${bfcacheId}-${visit}`} {...props} />;
+}
+
+function CreateLeagueFormBody({
   balance: mockBalance,
   matchId,
 }: {

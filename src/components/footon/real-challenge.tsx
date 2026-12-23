@@ -17,7 +17,7 @@ import { Standings } from "@/components/footon/standings";
 import { Card } from "@/components/ui/card";
 import { dateKey } from "@/lib/football/fixtures";
 import { useProgress } from "@/lib/gamification/queries";
-import { linkOf, toChallenge, useChallengeDetail, useChallengeMessages, useJoinChallenge, useSendMessage } from "@/lib/slips/challenges";
+import { linkOf, myPicks, toChallenge, useChallengeDetail, useChallengeMessages, useJoinChallenge, useSendMessage } from "@/lib/slips/challenges";
 import { prematchChat } from "@/lib/mock-data";
 import type { Card as ChallengeCard } from "@/lib/slips/challenges";
 import { formatNumber, matchup } from "@/lib/format";
@@ -73,6 +73,9 @@ export function RealChallenge({ id }: { id: string }) {
   const c = toChallenge(data.card, today);
   const m = c.match;
   const inLeague = c.status === "joined" || c.status === "finished";
+  const hasPicks = myPicks(data).length > 0;
+  const expired = c.status === "expired";
+  const ended = expired || c.status === "finished" || m.status === "finished";
   // one winner takes the whole pot (no burn); an invite shows the pot as it would be with you in
   const pot = data.payout?.winnerTakes ?? data.card.pot ?? challengePot(c.entry, c.members.length);
   const pool = `برنده ${formatNumber(c.status === "invited" ? pot + c.entry : pot)} سکه را می‌بره`;
@@ -94,8 +97,6 @@ export function RealChallenge({ id }: { id: string }) {
       >
         {predict}
       </ChallengeGate>
-    ) : c.status === "expired" ? (
-      <p className="rounded-xl border border-dashed border-line-strong px-4 py-6 text-center text-sm text-muted-foreground">این چالش بسته شد. چیزی ازت کم نشد.</p>
     ) : (
       predict
     );
@@ -106,11 +107,16 @@ export function RealChallenge({ id }: { id: string }) {
       {c.status === "joined" && (
         <ChallengeInvite name={c.name} link={linkOf(data.card)} code={data.card.inviteCode ?? ""} match={`${matchup(m.home.name, m.away.name)} • ${m.kickoff}`} />
       )}
+      {expired && (
+        <p className="rounded-xl border border-dashed border-line-strong px-4 py-6 text-center text-sm text-muted-foreground">این چالش بسته شد. چیزی ازت کم نشد.</p>
+      )}
       {table.length > 0 ? (
         <Standings rows={table} caption={`جدول ${c.name}`} />
-      ) : (
+      ) : expired ? null : (
         <Card className="overflow-hidden">
-          <p className="px-4 py-3 text-sm text-muted-foreground">جدول با شروع بازی راه می‌افته. تا حالا {formatNumber(c.members.length)} نفر عضو شدن.</p>
+          <p className="px-4 py-3 text-sm text-muted-foreground">
+            {ended ? "این چالش تموم شد و جدولی براش ثبت نشد." : `جدول با شروع بازی راه می‌افته. تا حالا ${formatNumber(c.members.length)} نفر عضو شدن.`}
+          </p>
         </Card>
       )}
       <p className="text-xs text-muted-foreground">
@@ -119,16 +125,24 @@ export function RealChallenge({ id }: { id: string }) {
     </>
   );
 
+  // a finished or closed challenge with nothing to read back skips the Predict tab and opens on the table
   // until kickoff, the league tab is the challenge's control room (invite link, who's in): it comes first and opens first
   const managing = c.status === "joined" && m.status === "upcoming";
   const leagueSection: MatchSection = { value: "league", label: managing ? "مدیریت چالش" : "لیگ", content: league };
-  const sections: MatchSection[] = [
-    ...(managing ? [leagueSection] : []),
-    { value: "predict", label: "پیش‌بینی", content: predictTab },
-    ...(inLeague ? [{ value: "chat", label: "چت", content: <RealChat card={data.card} closes={m.status === "upcoming" ? "شروع بازی" : "دقیقهٔ ۹۰"} live={m.status === "live"} kickoffAt={m.kickoffAt ?? data.card.match.kickoffUtc} /> }] : []),
-    ...(managing ? [] : [leagueSection]),
-    { value: "preview", label: "پیش از بازی", content: <RealPreMatch id={m.id} today={today} /> },
-  ];
+  const predictSection: MatchSection = { value: "predict", label: "پیش‌بینی", content: predictTab };
+  const chatSection: MatchSection | null = inLeague
+    ? { value: "chat", label: "چت", content: <RealChat card={data.card} closes={m.status === "upcoming" ? "شروع بازی" : "دقیقهٔ ۹۰"} live={m.status === "live"} kickoffAt={m.kickoffAt ?? data.card.match.kickoffUtc} /> }
+    : null;
+  const previewSection: MatchSection = { value: "preview", label: "پیش از بازی", content: <RealPreMatch id={m.id} today={today} /> };
+  const sections: MatchSection[] = ended
+    ? [leagueSection, ...(!expired && hasPicks ? [predictSection] : []), ...(chatSection ? [chatSection] : []), previewSection]
+    : [
+        ...(managing ? [leagueSection] : []),
+        predictSection,
+        ...(chatSection ? [chatSection] : []),
+        ...(managing ? [] : [leagueSection]),
+        previewSection,
+      ];
 
   return (
     <AppShell dock={false} className="gap-0 pt-0">

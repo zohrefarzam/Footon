@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ChevronLeft, LogOut } from "lucide-react";
 
+import { AboutShortcutArt } from "@/components/footon/about-art";
 import { AppShell } from "@/components/footon/app-shell";
 import { RankStrip } from "@/components/footon/division-card";
 import { FormBars, type Outcome } from "@/components/footon/form-bars";
@@ -153,6 +154,23 @@ export function ProfileView({
           {friends}
         </TabsContent>
       </HashTabs>
+
+      <Link
+        href="/about"
+        className="group flex min-h-[76px] items-center gap-3.5 rounded-2xl border border-line-raised bg-surface-2 p-3 pe-4 outline-none transition-[border-color,background-color,transform] duration-200 ease-spring hover:border-primary-line hover:bg-surface-3 focus-visible:ring-[3px] focus-visible:ring-ring/60 active:scale-[0.99]"
+      >
+        <AboutShortcutArt className="size-14 shrink-0" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-bold">ما کی هستیم؟</span>
+          <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">قصهٔ لاکی فن و راه فرستادن نظر</span>
+        </span>
+        <span
+          aria-hidden="true"
+          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-3 text-muted-foreground transition-colors duration-150 group-hover:bg-surface-4 group-hover:text-foreground"
+        >
+          <ChevronLeft className="size-4 transition-transform duration-150 rtl:rotate-0 rtl:group-hover:-translate-x-0.5 ltr:rotate-180" />
+        </span>
+      </Link>
     </AppShell>
   );
 }

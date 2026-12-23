@@ -49,10 +49,11 @@ const Friends = z.array(
   }),
 );
 
-/** Your friends (predictions service, `GET /friends`). */
-export const useFriends = () =>
+/** Your friends (predictions service, `GET /friends`). Disabled where the screen runs on mock data. */
+export const useFriends = (enabled = true) =>
   useQuery({
     queryKey: ["profile", "friends"],
+    enabled,
     queryFn: async (): Promise<Friend[]> =>
       (await getJson("predictions/friends", Friends)).map((f) => ({
         id: f.userId,

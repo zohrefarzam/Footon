@@ -5,6 +5,7 @@ import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react
 import { Direction } from "radix-ui";
 
 import { CelebrationHost } from "@/components/footon/gamification/celebration-host";
+import { ToastHost } from "@/components/footon/toast-host";
 import { AdminApiError, adminErrorText } from "@/lib/admin/api";
 import { useAdmin } from "@/lib/admin/store";
 import { bindOutbox, outbox } from "@/lib/gamification/outbox";
@@ -48,6 +49,7 @@ export function Providers({ children }: { children: ReactNode }) {
     <Direction.Provider dir="rtl">
       <QueryClientProvider client={qc}>
         {children}
+        <ToastHost />
         <CelebrationHost />
       </QueryClientProvider>
     </Direction.Provider>

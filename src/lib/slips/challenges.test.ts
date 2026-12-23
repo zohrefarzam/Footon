@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { sortChallenges, type ChallengeWithMatch } from "@/lib/challenges";
-import { myOpenChallengeOn, myPicks, toChallenge, type Card } from "./challenges";
+import { inviteFriendsToChallenge, myOpenChallengeOn, myPicks, toChallenge, type Card } from "./challenges";
 
 const card = (over: Partial<Card> = {}): Card => ({
   id: "c1",
@@ -82,5 +82,27 @@ describe("myPicks", () => {
 
   it("is empty before the table has you", () => {
     expect(myPicks(undefined)).toEqual([]);
+  });
+});
+
+describe("inviteFriendsToChallenge", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("posts the picked friends to the challenge's invites endpoint", async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await inviteFriendsToChallenge("c1", ["u1", "u2"]);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/predictions/challenges/c1/invites",
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ userIds: ["u1", "u2"] }) }),
+    );
+  });
+
+  it("does nothing with no friends picked, and throws the server's refusal", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ title: "Challenge is closed" }), { status: 409 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await inviteFriendsToChallenge("c1", []);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await expect(inviteFriendsToChallenge("c1", ["u1"])).rejects.toMatchObject({ code: "conflict" });
   });
 });

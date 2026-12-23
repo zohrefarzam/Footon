@@ -29,7 +29,8 @@ function QuestionItem({ q }: { q: FriendQuestion }) {
   const [pick, setPick] = useState<Answer | undefined>(q.yourCall);
   const answered = q.you || pick;
   return (
-    <div className={cn("flex items-start gap-2", q.you && "flex-row-reverse")}>
+    // in RTL friends sit on the left (avatar at the outer edge) and your own questions on the right
+    <div className={cn("flex items-start gap-2", !q.you && "flex-row-reverse")}>
       {!q.you && (
         <Avatar className="size-[26px]">
           <AvatarFallback className="bg-surface-3">{q.initial}</AvatarFallback>
@@ -167,8 +168,9 @@ export function LeagueChat({
             <p
               key={i}
               className={cn(
-                "ms-auto max-w-[80%] rounded-[16px] border border-primary/55 bg-primary/30 px-3 py-2 text-sm text-foreground",
-                last && "rounded-ee-[4px]",
+                // your messages sit on the start (right in RTL), friends' on the end
+                "me-auto max-w-[80%] rounded-[16px] border border-primary/55 bg-primary/30 px-3 py-2 text-sm text-foreground",
+                last && "rounded-es-[4px]",
                 gap,
               )}
             >
@@ -176,7 +178,7 @@ export function LeagueChat({
               {it.text}
             </p>
           ) : (
-            <div key={i} className={cn("flex items-end gap-2", gap)}>
+            <div key={i} className={cn("flex flex-row-reverse items-end gap-2", gap)}>
               {last ? (
                 <Avatar className="size-[28px]">
                   <AvatarFallback className="bg-surface-3 text-[11px]">{it.initial}</AvatarFallback>
@@ -190,7 +192,7 @@ export function LeagueChat({
                     {it.from}
                   </span>
                 )}
-                <p className={cn("rounded-[16px] border border-line-strong bg-surface-2 px-3 py-2 text-sm", last && "rounded-es-[4px]")}>
+                <p className={cn("rounded-[16px] border border-line-strong bg-surface-2 px-3 py-2 text-sm", last && "rounded-ee-[4px]")}>
                   {!first && <span className="sr-only">{it.from}: </span>}
                   {it.text}
                 </p>

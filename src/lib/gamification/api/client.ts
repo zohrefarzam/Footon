@@ -1,5 +1,6 @@
 import type { ZodType } from "zod";
 
+import type { ApiProblem } from "@/lib/api/problem";
 import {
   EquipResult,
   MyClub,
@@ -32,6 +33,8 @@ export class ApiError extends Error {
   constructor(
     public code: ApiErrorCode,
     message: string = code,
+    /** The server's problem details, when it answered with a refusal. */
+    public problem?: ApiProblem,
   ) {
     super(message);
     this.name = "ApiError";

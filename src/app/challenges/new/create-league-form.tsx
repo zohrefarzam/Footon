@@ -6,6 +6,7 @@ import { Check, Link2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { Coin } from "@/components/footon/coin";
+import { FriendPicker } from "@/components/footon/friend-picker";
 import { MatchPicker } from "@/components/footon/match-picker";
 import {
   InviteTicket,
@@ -18,12 +19,15 @@ import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { COSTS, ENTRY_TIERS, challengePot } from "@/lib/economy";
-import { league, type Match } from "@/lib/mock-data";
+import { league, friends as mockFriends, type Match } from "@/lib/mock-data";
 import { useProgress } from "@/lib/gamification/queries";
-import { useCreateChallenge, type MadeChallenge } from "@/lib/slips/challenges";
+import { useFriends } from "@/lib/profile/api";
+import { inviteFriendsToChallenge, useCreateChallenge, type MadeChallenge } from "@/lib/slips/challenges";
+import { errorText } from "@/lib/api/problem";
+import { showToast } from "@/lib/toast";
 import { formatNumber, formatSigned, matchup } from "@/lib/format";
 
-/** Invite slots on the ticket; with you that's the pool size we preview. */
+/** Friends in the pot preview; with you that's the pool size the form's payout line shows. */
 const SLOTS = 3;
 const fmt = formatNumber;
 const MODES = [
@@ -68,12 +72,13 @@ function CreateLeagueFormBody({
   const live = !!process.env.NEXT_PUBLIC_GAMIFICATION_API;
   const router = useRouter();
   const createChallenge = useCreateChallenge();
+  const friendsQuery = useFriends(live);
   const progress = useProgress().data?.coins.free;
   const balance = live ? (progress ?? 0) : mockBalance;
   const [picked, setPicked] = useState<Match | null>(null);
   const [made, setMade] = useState<MadeChallenge | null>(null);
+  const [inviteIds, setInviteIds] = useState<string[]>([]);
   const [creating, setCreating] = useState(false);
-  const [failed, setFailed] = useState(false);
   const [name, setName] = useState(live ? "" : league.name);
   const [stakeIndex, setStakeIndex] = useState(1);
   const entry = ENTRY_TIERS[stakeIndex];
@@ -98,9 +103,6 @@ function CreateLeagueFormBody({
         ? "یه بازی انتخاب کن"
         : `${matchup("لیورپول", "منچسترسیتی")} • امشب ۲۱:۰۰`,
     entry: made?.entry ?? entry,
-    slots: SLOTS,
-    // the server counts you as a member; the ticket counts friends who joined
-    joined: made ? Math.max(0, made.players - 1) : 0,
     // the backend has no modes: the ticket only lists them on the mock
     modes: live
       ? undefined
@@ -122,15 +124,25 @@ function CreateLeagueFormBody({
   const create = async () => {
     if (!picked) return;
     setCreating(true);
-    setFailed(false);
-    const c = await createChallenge({
-      matchId: picked.id,
-      name: name.trim(),
-      entry,
-    });
-    setCreating(false);
-    if (c) setMade(c);
-    else setFailed(true);
+    try {
+      const next = await createChallenge({
+        matchId: picked.id,
+        name: name.trim(),
+        entry,
+      });
+      setMade(next);
+      if (live && inviteIds.length > 0) {
+        try {
+          await inviteFriendsToChallenge(next.id, inviteIds);
+        } catch {
+          showToast("چالش ساخته شد، ولی دعوت دوستات نفرستاد شد. با لینک چالش دعوتشون کن.");
+        }
+      }
+    } catch (e) {
+      showToast(errorText(e));
+    } finally {
+      setCreating(false);
+    }
   };
   const canCreate = !!picked && name.trim().length > 0 && !creating;
 
@@ -144,20 +156,34 @@ function CreateLeagueFormBody({
         />
       )}
 
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="league-name">نام لیگ</Label>
-        <div className="relative">
-          <Input
-            id="league-name"
-            value={name}
-            maxLength={20}
-            onChange={(e) => setName(e.target.value)}
-            className="pe-14"
-          />
-          <span className="pointer-events-none absolute end-3.5 top-1/2 -translate-y-1/2 font-mono text-[11px] text-subtle">
-            {fmt(name.length)}/{fmt(20)}
-          </span>
+      {/* who it's for: name and who to banter with sit together before the money */}
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="league-name">نام لیگ</Label>
+          <div className="relative">
+            <Input
+              id="league-name"
+              value={name}
+              maxLength={20}
+              onChange={(e) => setName(e.target.value)}
+              className="pe-14"
+            />
+            <span className="pointer-events-none absolute end-3.5 top-1/2 -translate-y-1/2 font-mono text-[11px] text-subtle">
+              {fmt(name.length)}/{fmt(20)}
+            </span>
+          </div>
         </div>
+
+        {!made && (
+          <FriendPicker
+            friends={live ? (friendsQuery.data ?? []) : mockFriends}
+            selected={inviteIds}
+            onChange={setInviteIds}
+            loading={live && friendsQuery.isPending}
+            error={live && friendsQuery.isError}
+            onRetry={() => void friendsQuery.refetch()}
+          />
+        )}
       </div>
 
       <div className="flex flex-col gap-3">
@@ -315,11 +341,6 @@ function CreateLeagueFormBody({
             </Button>
           )}
         </div>
-        {failed && (
-          <p role="alert" className="text-center text-xs text-muted-foreground">
-            چالش ساخته نشد. دوباره امتحان کن.
-          </p>
-        )}
         <p className="text-center text-xs text-muted-foreground">
           {short > 0 ? (
             <>

@@ -13,6 +13,7 @@ import { z } from "zod";
 import { UtcString } from "@/lib/utc";
 
 import { getJson } from "@/lib/api/get";
+import { responseError } from "@/lib/api/problem";
 import { ApiError } from "@/lib/gamification/api/client";
 import type { ChallengeWithMatch } from "@/lib/challenges";
 import type { Challenge, Invite } from "@/lib/mock-data";
@@ -209,23 +210,41 @@ export type NewChallenge = { matchId: string; name: string; entry: number };
 /** The challenge as the server made it: the ticket shows these, not the form's own values. */
 export type MadeChallenge = { id: string; code: string; link: string; name: string; entry: number; players: number; pot: number };
 
-/** Creates a challenge; resolves with it (id, invite code and link) or null when the server said no. */
+/** Creates a challenge; rejects with the server's reason so the form can say what it refused. */
 export function useCreateChallenge() {
   const qc = useQueryClient();
   const m = useMutation({
     mutationFn: async (body: NewChallenge) => {
-      const res = await fetch("/api/predictions/challenges", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-      if (!res.ok) throw new ApiError(res.status === 402 ? "insufficient_balance" : "server", `HTTP ${res.status}`);
+      let res: Response;
+      try {
+        res = await fetch("/api/predictions/challenges", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      } catch {
+        throw new ApiError("offline");
+      }
+      if (!res.ok) throw await responseError(res);
       return Detail.parse(await res.json()).challenge;
     },
     // the entry left your wallet: the balance on screen is the server's again
     onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ["challenges"] }), qc.invalidateQueries({ queryKey: gamificationKeys.progress })]),
   });
   return (body: NewChallenge) =>
-    m.mutateAsync(body).then(
-      (c): MadeChallenge => ({ id: c.id, code: c.inviteCode ?? "", link: linkOf(c), name: c.name, entry: c.entry, players: c.members.length, pot: c.pot ?? c.entry * c.members.length }),
-      () => null,
-    );
+    m.mutateAsync(body).then((c): MadeChallenge => ({ id: c.id, code: c.inviteCode ?? "", link: linkOf(c), name: c.name, entry: c.entry, players: c.members.length, pot: c.pot ?? c.entry * c.members.length }));
+}
+
+/** Invites the picked friends to a challenge you just made (`POST /challenges/{id}/invites`, 204). Throws the server's reason. */
+export async function inviteFriendsToChallenge(id: string, userIds: string[]): Promise<void> {
+  if (userIds.length === 0) return;
+  let res: Response;
+  try {
+    res = await fetch(`/api/predictions/challenges/${id}/invites`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ userIds }),
+    });
+  } catch {
+    throw new ApiError("offline");
+  }
+  if (!res.ok) throw await responseError(res);
 }
 
 const Messages = z.object({

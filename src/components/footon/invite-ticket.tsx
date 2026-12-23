@@ -18,8 +18,6 @@ export type TicketData = {
   match: string;
   /** Each player pays it into the pot; one winner takes the whole pot. Predictions themselves cost no coins. */
   entry: number;
-  slots: number;
-  joined: number;
   /** What the league plays on, as the form's switches have it (preview only; the Telegram image doesn't draw it). */
   modes?: string[];
 };
@@ -104,32 +102,15 @@ export function InviteTicket({ t, created = false, className }: { t: TicketData;
         </div>
       </dl>
 
-      <div className="flex items-end justify-between gap-3 px-5 pb-3">
-        <ul aria-label="سر چی پیش‌بینی می‌کنید" className="flex min-w-0 flex-1 flex-wrap gap-1.5">
-          {t.modes?.map((m) => (
+      {t.modes && t.modes.length > 0 && (
+        <ul aria-label="سر چی پیش‌بینی می‌کنید" className="flex flex-wrap gap-1.5 px-5 pb-3">
+          {t.modes.map((m) => (
             <li key={m} className="rounded-full bg-primary-foreground/12 px-2 py-0.5 text-[11px] font-semibold">
               {m}
             </li>
           ))}
         </ul>
-        <div className="flex shrink-0 flex-col items-end">
-          <p className="sr-only">بازیکن‌ها</p>
-          <div className="flex -space-x-1.5 py-1" aria-hidden="true">
-            {Array.from({ length: t.slots }, (_, i) => (
-              <span
-                key={i}
-                className={cn(
-                  "size-6 rounded-full border-[1.5px] border-primary-foreground/45",
-                  i < t.joined ? "border-solid bg-primary-foreground/20" : "border-dashed",
-                )}
-              />
-            ))}
-          </div>
-          <p className="text-[11px] font-semibold opacity-70">
-            {fmt(t.joined)} از {fmt(t.slots)} اومدن
-          </p>
-        </div>
-      </div>
+      )}
 
       {/* the invite link, part of the ticket, with its own way out: send the ticket to a Telegram group */}
       {t.link ? (

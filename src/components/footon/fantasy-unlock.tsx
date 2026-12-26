@@ -84,9 +84,7 @@ export function FantasyUnlock({ href = "/fantasy", className }: { href?: string;
         <XpTrack pct={pct} className="flex-1" />
         <span className="shrink-0 font-display text-[13px] leading-none font-bold whitespace-nowrap">
           {formatNumber(toGo)}
-          <span lang="en" className="ms-0.5 text-[11px] font-semibold text-muted-foreground">
-            XP
-          </span>
+          <span className="ms-0.5 text-[11px] font-semibold text-muted-foreground">امتیاز</span>
         </span>
       </span>
     </div>

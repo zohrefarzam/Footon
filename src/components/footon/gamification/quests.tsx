@@ -10,7 +10,7 @@ import { homeTile } from "@/components/footon/fantasy-unlock";
 import { SectionHeading } from "@/components/footon/section-heading";
 import { Card, CardRow } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatNumber, formatTimeLeft, ltr } from "@/lib/gamification/format";
+import { formatNumber, formatSigned, formatTimeLeft } from "@/lib/gamification/format";
 import { useQuests } from "@/lib/gamification/queries";
 import type { FeatureId, Quest } from "@/lib/gamification/schemas";
 import { copy } from "@/lib/gamification/strings";
@@ -78,7 +78,7 @@ export function QuestCard({ quest: q, serverNow }: { quest: Quest; serverNow: st
         )}
       </div>
       <div aria-hidden="true" className={cn("flex shrink-0 flex-col items-end gap-0.5", q.completed && "opacity-60")}>
-        <span className="font-display text-[15px] leading-none font-bold">{ltr(`+${formatNumber(q.reward.xp)} XP`)}</span>
+        <span className="font-display text-[15px] leading-none font-bold">{formatSigned(q.reward.xp)} امتیاز</span>
         <span className="inline-flex items-center gap-1 font-display text-[15px] leading-none font-bold text-live">
           <Coin className="size-3.5 text-[7px]" />
           {formatNumber(q.reward.coins)}

@@ -1,18 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { Check, ChevronRight, Pencil, Swords, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Pencil, Swords, X } from "lucide-react";
 
 import { AppShell } from "@/components/footon/app-shell";
 import { BoostBadge } from "@/components/footon/boost-badge";
-import { Coin } from "@/components/footon/coin";
+import { Coin, CoinAmount } from "@/components/footon/coin";
 import { EmptyState } from "@/components/footon/empty-state";
+import { PredictionsPerformance } from "@/components/footon/predictions-performance";
 import { TypeIcon } from "@/components/footon/prediction-builder";
 import { SectionHeading } from "@/components/footon/section-heading";
 import { TeamCrest } from "@/components/footon/team-crest";
 import { Card } from "@/components/ui/card";
 import { formatCoins, payout, POINTS_PER_RIGHT_CALL } from "@/lib/economy";
 import type { Match } from "@/lib/mock-data";
+import type { Performance } from "@/lib/profile/performance";
 import { predictionSummary, type Prediction } from "@/lib/predictions";
 import { cn } from "@/lib/utils";
 import { formatNumber, formatSigned, matchup } from "@/lib/format";
@@ -49,122 +51,146 @@ function Slip({ m, slip, settled = false, started: kicked = false, challenge }: 
   const title = matchup(m.home.name, m.away.name);
   // kicked off but not settled yet: the picks are locked and waiting, so no Edit
   const started = !settled && (kicked || m.status !== "upcoming");
+  const resolved = slip.filter((p) => p.result);
+  const stakedTotal = resolved.reduce((s, p) => s + p.stake, 0);
+  const returned = resolved.reduce((s, p) => s + (p.result === "right" ? (p.win ?? payout(p.stake, boosted)) : 0), 0);
+  const net = returned - stakedTotal;
 
   return (
     <li className="[&+&]:border-t [&+&]:border-line">
-      <Link
-        href={challenge ? `/challenges/${challenge.id}` : `/match/${m.id}`}
-        aria-label={`${title}${challenge ? `، چالش ${challenge.name}، ${formatNumber(challenge.players)} نفر` : ""}، ${settled ? "بازی تمام شد، دیدن نتیجه" : started ? "بازی شروع شده، منتظر نتیجه" : `تا ${when} می‌تونی عوضشون کنی، ویرایش`}${boosted && !settled ? "، بردهاش ۲ برابره" : ""}`}
-        className="group flex items-center gap-3 px-4 pt-3.5 pb-2 outline-none transition-colors hover:bg-surface-hover focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/60"
-      >
-        <span className="flex shrink-0" aria-hidden="true">
-          {/* home first (right in RTL) and on top; away tucks in behind it */}
-          <TeamCrest code={m.home.code} colors={m.home.colors} logo={m.home.logo} size="xs" className="size-[30px]" />
-          <TeamCrest code={m.away.code} colors={m.away.colors} logo={m.away.logo} size="xs" className="ms-1.5 size-[30px]" />
-        </span>
-        <span className="min-w-0 flex-1" aria-hidden="true">
-          <span className="flex items-center gap-2 text-[15px] font-semibold">
-            <span className="truncate max-[359px]:hidden">{title}</span>
-            <span className="font-display whitespace-nowrap min-[360px]:hidden">{matchup(m.home.code, m.away.code)}</span>
-            {boosted && !settled && <BoostBadge />}
+      <details className="group">
+        <summary className="flex cursor-pointer list-none items-center gap-3 px-4 pt-3.5 pb-2 outline-none transition-colors hover:bg-surface-hover focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/60 [&::-webkit-details-marker]:hidden">
+          <span className="flex shrink-0" aria-hidden="true">
+            {/* home first (right in RTL) and on top; away tucks in behind it */}
+            <TeamCrest code={m.home.code} colors={m.home.colors} logo={m.home.logo} size="xs" className="size-[30px]" />
+            <TeamCrest code={m.away.code} colors={m.away.colors} logo={m.away.logo} size="xs" className="ms-1.5 size-[30px]" />
           </span>
-          <span className="mt-0.5 flex items-center gap-1 text-xs whitespace-nowrap text-muted-foreground">
-            {settled && m.score ? (
-              <>
-                نتیجه
-                {/* the two sides as separate items, home first: one text run would flip in RTL */}
-                <span className="ms-1 flex items-center gap-1 font-display text-[13px] font-bold text-foreground">
-                  <span>{formatNumber(m.score[0])}</span>
-                  <span className="text-dim-strong">-</span>
-                  <span>{formatNumber(m.score[1])}</span>
-                </span>
-              </>
-            ) : started ? (
-              "بازی شروع شده • منتظر نتیجه"
-            ) : (
-              <>
-                تا <span className="font-display text-[13px] font-bold text-foreground">{when}</span> وقت داری
-              </>
+          <span className="min-w-0 flex-1" aria-hidden="true">
+            <span className="flex items-center gap-2 text-[15px] font-semibold">
+              <span className="truncate max-[359px]:hidden">{title}</span>
+              <span className="font-display whitespace-nowrap min-[360px]:hidden">{matchup(m.home.code, m.away.code)}</span>
+              {boosted && !settled && <BoostBadge />}
+            </span>
+            <span className="mt-0.5 flex items-center gap-1 text-xs whitespace-nowrap text-muted-foreground">
+              {settled && m.score ? (
+                <>
+                  نتیجه
+                  {/* the two sides as separate items, home first: one text run would flip in RTL */}
+                  <span className="ms-1 flex items-center gap-1 font-display text-[13px] font-bold text-foreground">
+                    <span>{formatNumber(m.score[0])}</span>
+                    <span className="text-dim-strong">-</span>
+                    <span>{formatNumber(m.score[1])}</span>
+                  </span>
+                </>
+              ) : started ? (
+                "بازی شروع شده • منتظر نتیجه"
+              ) : (
+                <>
+                  تا <span className="font-display text-[13px] font-bold text-foreground">{when}</span> وقت داری
+                </>
+              )}
+            </span>
+            {challenge && (
+              <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                <Swords className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">چالش «{challenge.name}»</span>
+                <span aria-hidden="true">•</span>
+                <span className="whitespace-nowrap">{challenge.players > 1 ? `${formatNumber(challenge.players)} نفر` : "منتظر دوستات"}</span>
+              </span>
             )}
           </span>
-          {challenge && (
-            <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-              <Swords className="size-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">چالش «{challenge.name}»</span>
-              <span aria-hidden="true">•</span>
-              <span className="whitespace-nowrap">{challenge.players > 1 ? `${formatNumber(challenge.players)} نفر` : "منتظر دوستات"}</span>
-            </span>
-          )}
-        </span>
-        {settled || started ? (
-          <ChevronRight className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden="true" />
-        ) : (
-          <span aria-hidden="true" className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-surface-3 px-3 text-xs font-semibold transition-colors group-hover:bg-surface-4 max-[359px]:px-2.5">
-            <Pencil className="size-3.5" />
-            <span className="max-[359px]:hidden">ویرایش</span>
-          </span>
-        )}
-      </Link>
+          <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 ease-spring group-open:rotate-180" aria-hidden="true" />
+          <Link
+            href={challenge ? `/challenges/${challenge.id}` : `/match/${m.id}`}
+            aria-label={`${title}${challenge ? `، چالش ${challenge.name}، ${formatNumber(challenge.players)} نفر` : ""}، ${settled ? "بازی تمام شد، دیدن نتیجه" : started ? "بازی شروع شده، منتظر نتیجه" : `تا ${when} می‌تونی عوضشون کنی، ویرایش`}${boosted && !settled ? "، بردهاش ۲ برابره" : ""}`}
+            className="flex h-11 shrink-0 items-center rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
+          >
+            {settled || started ? (
+              <ChevronRight className="size-4 text-muted-foreground rtl:rotate-180" aria-hidden="true" />
+            ) : (
+              <span aria-hidden="true" className="flex h-8 items-center gap-1.5 rounded-full bg-surface-3 px-3 text-xs font-semibold transition-colors hover:bg-surface-4 max-[359px]:px-2.5">
+                <Pencil className="size-3.5" />
+                <span className="max-[359px]:hidden">ویرایش</span>
+              </span>
+            )}
+          </Link>
+        </summary>
 
-      {slip.length === 0 ? (
-        <p className="pb-3.5 ps-[78px] pe-4 text-xs text-muted-foreground">هنوز تو این چالش پیش‌بینی‌ای نذاشتی.</p>
-      ) : (
-      <ul aria-label={`پیش‌بینی‌های ${title}`} className="pb-2">
-        {slip.map((p) => {
-          const right = p.result === "right";
-          const wrong = p.result === "wrong";
-          const win = p.win ?? payout(p.stake, boosted);
-          const summary = predictionSummary(p, m.home.name, m.away.name);
-          return (
-            <li key={p.id} className="flex min-h-12 items-center gap-3 py-2 ps-4 pe-4">
-              {/* start glyph: the type while open; once settled, the outcome by shape (disc ✓ / ring ✗), not just colour */}
-              <span className="flex w-[50px] shrink-0 justify-center">
-                {right ? (
-                  <span className="flex size-7 items-center justify-center rounded-full bg-primary-soft text-primary">
-                    <Check className="size-4" strokeWidth={2.8} aria-hidden="true" />
+        {slip.length === 0 ? (
+          <p className="pb-3.5 ps-[78px] pe-4 text-xs text-muted-foreground">هنوز تو این چالش پیش‌بینی‌ای نذاشتی.</p>
+        ) : (
+          <ul aria-label={`پیش‌بینی‌های ${title}`} className="pt-1 pb-2">
+            {slip.map((p) => {
+              const right = p.result === "right";
+              const wrong = p.result === "wrong";
+              const win = p.win ?? payout(p.stake, boosted);
+              const summary = predictionSummary(p, m.home.name, m.away.name);
+              return (
+                <li key={p.id} className="flex min-h-12 items-center gap-3 py-2 ps-4 pe-4">
+                  {/* start glyph: the type while open; once settled, the outcome by shape (disc ✓ / ring ✗), not just colour */}
+                  <span className="flex w-[50px] shrink-0 justify-center">
+                    {right ? (
+                      <span className="flex size-7 items-center justify-center rounded-full bg-primary-soft text-primary">
+                        <Check className="size-4" strokeWidth={2.8} aria-hidden="true" />
+                      </span>
+                    ) : wrong ? (
+                      <span className="flex size-7 items-center justify-center rounded-full border border-loss/60 text-loss">
+                        <X className="size-3.5" strokeWidth={2.8} aria-hidden="true" />
+                      </span>
+                    ) : (
+                      <span className="flex size-7 items-center justify-center rounded-full bg-surface-2">
+                        <TypeIcon type={p.type} className="size-3.5 text-muted-foreground" />
+                      </span>
+                    )}
                   </span>
-                ) : wrong ? (
-                  <span className="flex size-7 items-center justify-center rounded-full border border-loss/60 text-loss">
-                    <X className="size-3.5" strokeWidth={2.8} aria-hidden="true" />
+                  <span className={cn("min-w-0 flex-1 text-sm font-medium", wrong && "text-muted-foreground")}>
+                    <span className="line-clamp-2">{summary}</span>
+                    {(right || wrong) && <span className="sr-only">{right ? "، درست" : "، غلط"}</span>}
                   </span>
-                ) : (
-                  <span className="flex size-7 items-center justify-center rounded-full bg-surface-2">
-                    <TypeIcon type={p.type} className="size-3.5 text-muted-foreground" />
+                  <span className="flex shrink-0 flex-col items-end gap-0.5 text-end">
+                    {right ? (
+                      <>
+                        <span className="font-display text-[15px] leading-none font-bold text-primary">
+                          {formatSigned(POINTS_PER_RIGHT_CALL)} <span className="text-xs font-semibold">امتیاز</span>
+                        </span>
+                        <Coins value={win} className="text-[13px]" />
+                      </>
+                    ) : wrong ? (
+                      <span className="font-display text-[15px] leading-none font-bold text-muted-foreground">
+                        {formatSigned(-p.stake)}
+                        <span className="sr-only"> سکه، از دست رفت</span>
+                      </span>
+                    ) : (
+                      <>
+                        <Coins value={win} className="text-[15px] leading-none" />
+                        <span className="text-[11px] text-muted-foreground">
+                          با <span className="font-display text-xs font-bold text-foreground">{formatCoins(p.stake)}</span>
+                          <span className="sr-only"> سکه شرط</span>
+                        </span>
+                      </>
+                    )}
                   </span>
-                )}
-              </span>
-              <span className={cn("min-w-0 flex-1 text-sm font-medium", wrong && "text-muted-foreground")}>
-                <span className="line-clamp-2">{summary}</span>
-                {(right || wrong) && <span className="sr-only">{right ? "، درست" : "، غلط"}</span>}
-              </span>
-              <span className="flex shrink-0 flex-col items-end gap-0.5 text-end">
-                {right ? (
-                  <>
-                    <span className="font-display text-[15px] leading-none font-bold text-primary">
-                      {formatSigned(POINTS_PER_RIGHT_CALL)} <span className="text-xs font-semibold">امتیاز</span>
-                    </span>
-                    <Coins value={win} className="text-[13px]" />
-                  </>
-                ) : wrong ? (
-                  <span className="font-display text-[15px] leading-none font-bold text-muted-foreground">
-                    {formatSigned(-p.stake)}
-                    <span className="sr-only"> سکه، از دست رفت</span>
-                  </span>
-                ) : (
-                  <>
-                    <Coins value={win} className="text-[15px] leading-none" />
-                    <span className="text-[11px] text-muted-foreground">
-                      با <span className="font-display text-xs font-bold text-foreground">{formatCoins(p.stake)}</span>
-                      <span className="sr-only"> سکه شرط</span>
-                    </span>
-                  </>
-                )}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-      )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {settled && stakedTotal > 0 && (
+          <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-line px-4 py-2.5">
+            <p className="text-xs text-muted-foreground">
+              این بازی: <span className="font-display text-[13px] font-bold text-foreground">{formatCoins(stakedTotal)}</span> سکه شرط
+            </p>
+            {net === 0 ? (
+              <p className="text-xs font-semibold text-muted-foreground">سربه‌سر</p>
+            ) : (
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                {net > 0 ? "سود" : "ضرر"}
+                <CoinAmount value={net} signed className="text-sm" />
+              </p>
+            )}
+          </div>
+        )}
+      </details>
     </li>
   );
 }
@@ -175,7 +201,16 @@ function Slip({ m, slip, settled = false, started: kicked = false, challenge }: 
  * each a match header over flat pick rows. Rows open the match's Predict tab.
  * `summary` overrides the totals when the server already counted them.
  */
-export function PredictionsBoard({ entries, summary }: { entries: CouponEntry[]; summary?: { picks: number; staked: number; couldWin: number } }) {
+export function PredictionsBoard({
+  entries,
+  summary,
+  performance,
+}: {
+  entries: CouponEntry[];
+  summary?: { picks: number; staked: number; couldWin: number };
+  /** The server's prediction record; powers the collapsible coin stats. */
+  performance?: Performance | null;
+}) {
   const open = entries.filter((e) => !e.settled);
   const settled = entries.filter((e) => e.settled);
   const withSlip = entries;
@@ -212,6 +247,8 @@ export function PredictionsBoard({ entries, summary }: { entries: CouponEntry[];
               </p>
             </section>
           )}
+
+          {performance && <PredictionsPerformance performance={performance} />}
 
           {open.length > 0 && (
             <section aria-labelledby="pred-open" className="flex flex-col gap-2.5">

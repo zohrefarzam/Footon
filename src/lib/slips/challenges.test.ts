@@ -98,6 +98,22 @@ describe("inviteFriendsToChallenge", () => {
     );
   });
 
+  it("batches more than 20 picked friends, since the server takes 20 per call", async () => {
+    const fetchMock = vi.fn(async (...args: [string, RequestInit?]) => {
+      void args;
+      return new Response(null, { status: 204 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const ids = Array.from({ length: 45 }, (_, i) => `u${i}`);
+    await inviteFriendsToChallenge("c1", ids);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).userIds)).toEqual([
+      ids.slice(0, 20),
+      ids.slice(20, 40),
+      ids.slice(40),
+    ]);
+  });
+
   it("does nothing with no friends picked, and throws the server's refusal", async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ title: "Challenge is closed" }), { status: 409 }));
     vi.stubGlobal("fetch", fetchMock);

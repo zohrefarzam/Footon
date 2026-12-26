@@ -175,3 +175,17 @@ export function usePerformance() {
       live ? toPerformance(await getJson(`predictions/users/${encodeURIComponent(id!)}/performance`, PerformanceSchema)) : mockPerformance,
   });
 }
+
+/** A friend's prediction record (`predictions/friends/{id}/performance`). Mock record without the backend. */
+export function useFriendPerformance(userId: string | null) {
+  const live = Boolean(process.env.NEXT_PUBLIC_GAMIFICATION_API);
+  return useQuery({
+    queryKey: ["profile", "performance", "friend", live ? userId : "mock"],
+    enabled: Boolean(userId),
+    staleTime: 60_000,
+    queryFn: async (): Promise<Performance> =>
+      live
+        ? toPerformance(await getJson(`predictions/friends/${encodeURIComponent(userId!)}/performance`, PerformanceSchema))
+        : mockPerformance,
+  });
+}

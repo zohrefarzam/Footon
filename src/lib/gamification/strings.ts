@@ -10,8 +10,8 @@ export const copy = {
   tierTitle: (tier: string) => `ردهٔ ${tier}`,
   levelRequired: (l: number) => `نیاز به سطح ${n(l)}`,
   levelN: (l: number) => `سطح ${n(l)}`,
-  xpOf: (into: number, span: number) => `${n(into)} از ${n(span)} XP`,
-  xpToGo: (x: number) => `${n(x)} XP مانده`,
+  xpOf: (into: number, span: number) => `${n(into)} از ${n(span)} امتیاز`,
+  xpToGo: (x: number) => `${n(x)} امتیاز مانده`,
   maxLevel: "بالاترین سطح",
   badges: (c: number) => `${n(c)} نشان`,
 
@@ -139,7 +139,7 @@ export const copy = {
   comboLabel: "کمبو",
   comboCount: (c: number) => (c === 0 ? "هنوز هیچی پشت سر هم نیست" : `${n(c)} درست پشت سر هم`),
   comboAria: (c: number, m: number, next: { at: number; multiplier: number } | null) =>
-    `کمبو: ${n(c)} درست پشت سر هم، XP ${formatTimes(m)}${next ? `. ${formatTimes(next.multiplier)} با ${n(next.at)}` : ""}`,
+    `کمبو: ${n(c)} درست پشت سر هم، امتیاز ${formatTimes(m)}${next ? `. ${formatTimes(next.multiplier)} با ${n(next.at)}` : ""}`,
 } as const;
 
 /** What a level opens, for the Level Up screen, the Level card and locked gates. */

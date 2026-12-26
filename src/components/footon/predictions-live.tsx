@@ -7,6 +7,7 @@ import { AppShell } from "@/components/footon/app-shell";
 import { PredictionsBoard, type CouponEntry } from "@/components/footon/predictions-board";
 import { dateKey } from "@/lib/football/fixtures";
 import { toServiceMatch } from "@/lib/slips/match";
+import { usePerformance } from "@/lib/profile/api";
 import { picksOf, useMyPredictions } from "@/lib/slips/api";
 import { useChallenges } from "@/lib/slips/challenges";
 
@@ -16,6 +17,7 @@ const noop = () => () => {};
 export function PredictionsLive() {
   const today = useSyncExternalStore(noop, () => dateKey(new Date()), () => null);
   const { data, isError } = useMyPredictions();
+  const { data: performance } = usePerformance();
   const challenges = useChallenges(today);
   // when the page opened: a slip whose kickoff has passed reads as started (no Edit), even before the backend says Live
   const [now] = useState(() => Date.now());
@@ -47,5 +49,11 @@ export function PredictionsLive() {
   for (const c of made.values())
     if (c.status === "joined" && !listed.has(c.matchId))
       entries.push({ match: c.match, slip: [], settled: false, started: Date.parse(c.match.kickoffAt ?? "") <= now, challenge: ref(c.matchId) });
-  return <PredictionsBoard entries={entries} summary={{ picks: data.summary.openPicks, staked: data.summary.staked, couldWin: data.summary.couldWin }} />;
+  return (
+    <PredictionsBoard
+      entries={entries}
+      summary={{ picks: data.summary.openPicks, staked: data.summary.staked, couldWin: data.summary.couldWin }}
+      performance={performance ?? null}
+    />
+  );
 }

@@ -7,6 +7,7 @@ describe("Predictions page", () => {
   it("names every pick list and reads settled outcomes in words, not just colour", () => {
     render(<PredictionsPage />);
     expect(screen.getByRole("heading", { level: 1, name: "پیش‌بینی‌ها" })).toBeInTheDocument();
+    expect(screen.getByText("کارنامهٔ پیش‌بینی‌ها")).toBeInTheDocument();
     const lists = screen.getAllByRole("list", { name: /^پیش‌بینی‌های / });
     expect(lists.length).toBeGreaterThan(0);
     const settled = lists.at(-1)!;

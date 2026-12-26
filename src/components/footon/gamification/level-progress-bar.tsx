@@ -81,7 +81,7 @@ export function LevelProgressBar({ coins: fallback, className }: { coins: number
             copy.maxLevel
           ) : (
             <>
-              <span className="text-foreground">{formatNumber(bar.into)}</span>/{formatNumber(bar.span)} XP
+              <span className="text-foreground">{formatNumber(bar.into)}</span>/{formatNumber(bar.span)} امتیاز
             </>
           )}
         </span>

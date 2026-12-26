@@ -269,7 +269,7 @@ export function PredictionBuilder({ match: m, teams, initial = [], rules, challe
         اگه همه درست دربیان <CoinAmount value={wins} className="text-[15px]" />
         {xp > 0 && (
           <>
-            • <span className="font-display text-sm font-bold text-foreground">{formatSigned(xp)}</span> {markets ? "XP" : "امتیاز"}
+            • <span className="font-display text-sm font-bold text-foreground">{formatSigned(xp)}</span> امتیاز
           </>
         )}
       </span>

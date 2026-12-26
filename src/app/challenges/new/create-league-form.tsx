@@ -22,7 +22,7 @@ import { COSTS, ENTRY_TIERS, challengePot } from "@/lib/economy";
 import { league, friends as mockFriends, type Match } from "@/lib/mock-data";
 import { useProgress } from "@/lib/gamification/queries";
 import { useFriends } from "@/lib/profile/api";
-import { inviteFriendsToChallenge, useCreateChallenge, type MadeChallenge } from "@/lib/slips/challenges";
+import { INVITE_BATCH, inviteFriendsToChallenge, useCreateChallenge, type MadeChallenge } from "@/lib/slips/challenges";
 import { errorText } from "@/lib/api/problem";
 import { showToast } from "@/lib/toast";
 import { formatNumber, formatSigned, matchup } from "@/lib/format";
@@ -125,15 +125,18 @@ function CreateLeagueFormBody({
     if (!picked) return;
     setCreating(true);
     try {
+      const first = inviteIds.slice(0, INVITE_BATCH);
+      const rest = inviteIds.slice(INVITE_BATCH);
       const next = await createChallenge({
         matchId: picked.id,
         name: name.trim(),
         entry,
+        ...(first.length > 0 ? { userIds: first } : {}),
       });
       setMade(next);
-      if (live && inviteIds.length > 0) {
+      if (live && rest.length > 0) {
         try {
-          await inviteFriendsToChallenge(next.id, inviteIds);
+          await inviteFriendsToChallenge(next.id, rest);
         } catch {
           showToast("چالش ساخته شد، ولی دعوت دوستات نفرستاد شد. با لینک چالش دعوتشون کن.");
         }

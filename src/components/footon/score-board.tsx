@@ -73,7 +73,7 @@ export function ScoreBoard({
                 <>
                   <span aria-hidden="true">•</span>
                   <span className="font-display text-[15px] font-bold text-foreground">{formatNumber(picked.points)}</span>
-                  <span lang="en" dir="ltr">XP</span>
+                  <span>امتیاز</span>
                 </>
               )}
             </>

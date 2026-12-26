@@ -67,7 +67,19 @@ function MatchLine({ m }: { m: FormMatch }) {
 }
 
 /** One cell of the figures grid: an icon chip, the number in display, what it is. */
-function Figure({ icon: Icon, value, label, sub, tone }: { icon: typeof Star; value: React.ReactNode; label: string; sub: string; tone?: "primary" | "live" }) {
+function Figure({
+  icon: Icon,
+  value,
+  label,
+  sub,
+  tone,
+}: {
+  icon: typeof Star;
+  value: React.ReactNode;
+  label: string;
+  sub: string;
+  tone?: "primary" | "live";
+}) {
   return (
     <div className="relative p-4">
       <span
@@ -94,12 +106,30 @@ function Figure({ icon: Icon, value, label, sub, tone }: { icon: typeof Star; va
  * Profile's «عملکرد» tab: everything `users/{id}/performance` sends, in blocks
  * that never mix points and coins. A floodlit hero with your hit-rate ring
  * (the same ring as Home's recap), four figures, where you are strongest, your
- * coins, then your recent matches.
+ * coins, then your recent matches. `own={false}` swaps the second-person copy
+ * when the same record is opened for a friend.
  */
-export function PerformanceView({ data: p }: { data: Performance }) {
+export function PerformanceView({ data: p, own = true }: { data: Performance; own?: boolean }) {
   if (p.calls === 0)
-    return <EmptyState title="هنوز پیش‌بینی نکردی" body="اولین پیش‌بینی را بزن تا اینجا پر بشه." action={{ label: "یه بازی پیدا کن", href: "/live" }} />;
+    return own ? (
+      <EmptyState title="هنوز پیش‌بینی نکردی" body="اولین پیش‌بینی را بزن تا اینجا پر بشه." action={{ label: "یه بازی پیدا کن", href: "/live" }} />
+    ) : (
+      <EmptyState title="هنوز پیش‌بینی نکرده" body="وقتی اولین پیش‌بینی‌اش را بزند، کارنامه‌اش اینجا میاد." />
+    );
 
+  const t = own
+    ? {
+        exactSub: "بار درست زدی",
+        liveEmpty: "هنوز جواب ندادی",
+        marketsTitle: "کجا قوی‌تری",
+        noStrong: `با ${formatNumber(STRONG_MARKET_MIN_CALLS)} پیش‌بینی از یک نوع، قوی‌ترینت معلوم میشه.`,
+      }
+    : {
+        exactSub: "بار درست زده",
+        liveEmpty: "هنوز جواب نداده",
+        marketsTitle: "کجا قوی‌تره",
+        noStrong: `با ${formatNumber(STRONG_MARKET_MIN_CALLS)} پیش‌بینی از یک نوع، قوی‌ترینش معلوم میشه.`,
+      };
   const strong = strongestMarket(p);
   const recent = p.form.matches;
   const livePct = p.live.answered ? (p.live.right / p.live.answered) * 100 : 0;
@@ -124,7 +154,7 @@ export function PerformanceView({ data: p }: { data: Performance }) {
                 قوی‌ترین: {strong.label}
               </span>
             ) : (
-              <span className="text-xs text-muted-foreground">با {formatNumber(STRONG_MARKET_MIN_CALLS)} پیش‌بینی از یک نوع، قوی‌ترینت معلوم میشه.</span>
+              <span className="text-xs text-muted-foreground">{t.noStrong}</span>
             )}
           </div>
         </div>
@@ -145,7 +175,7 @@ export function PerformanceView({ data: p }: { data: Performance }) {
       {/* four figures, one divided card */}
       <Card className="animate-in-up overflow-hidden p-0" style={rise(1)}>
         <dl className="grid grid-cols-2 [&>*:nth-child(-n+2)]:border-b [&>*:nth-child(-n+2)]:border-line [&>*:nth-child(odd)]:border-e [&>*:nth-child(odd)]:border-line">
-          <Figure icon={Crosshair} value={displayCount(p.exactScores)} label="نتیجهٔ دقیق" sub="بار درست زدی" />
+          <Figure icon={Crosshair} value={displayCount(p.exactScores)} label="نتیجهٔ دقیق" sub={t.exactSub} />
           <Figure icon={Star} value={p.bestSlipPoints ? formatSigned(p.bestSlipPoints) : "—"} label="بهترین بازی" sub="امتیاز در یک بازی" tone={p.bestSlipPoints ? "primary" : undefined} />
           <Figure
             icon={Radio}
@@ -160,7 +190,7 @@ export function PerformanceView({ data: p }: { data: Performance }) {
               )
             }
             label="سؤال‌های زنده"
-            sub={p.live.answered ? `${formatPercent(livePct)} درست` : "هنوز جواب ندادی"}
+            sub={p.live.answered ? `${formatPercent(livePct)} درست` : t.liveEmpty}
           />
           <Figure icon={Zap} value={p.avgWinningMultiplier ? formatTimes(p.avgWinningMultiplier) : "—"} label="ضریب بردهات" sub="به‌طور میانگین" tone={p.avgWinningMultiplier ? "live" : undefined} />
         </dl>
@@ -168,7 +198,7 @@ export function PerformanceView({ data: p }: { data: Performance }) {
 
       {p.markets.length > 0 && (
         <section aria-labelledby="perf-markets" className="flex animate-in-up flex-col gap-2.5" style={rise(2)}>
-          <SectionHeading id="perf-markets" title="کجا قوی‌تری" />
+          <SectionHeading id="perf-markets" title={t.marketsTitle} />
           <Card className="overflow-hidden p-0">
             <ol>
               {p.markets.map((m, i) => {

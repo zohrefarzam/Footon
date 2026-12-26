@@ -206,9 +206,12 @@ export function useSaveChallengePicks(id: string) {
   return (items: Prediction[]) => m.mutateAsync(items).then(() => true, () => false);
 }
 
-export type NewChallenge = { matchId: string; name: string; entry: number };
+export type NewChallenge = { matchId: string; name: string; entry: number; userIds?: string[] };
 /** The challenge as the server made it: the ticket shows these, not the form's own values. */
 export type MadeChallenge = { id: string; code: string; link: string; name: string; entry: number; players: number; pot: number };
+
+/** The create/invite endpoints take at most 20 friends per call; larger picks are batched in front. */
+export const INVITE_BATCH = 20;
 
 /** Creates a challenge; rejects with the server's reason so the form can say what it refused. */
 export function useCreateChallenge() {
@@ -231,20 +234,21 @@ export function useCreateChallenge() {
     m.mutateAsync(body).then((c): MadeChallenge => ({ id: c.id, code: c.inviteCode ?? "", link: linkOf(c), name: c.name, entry: c.entry, players: c.members.length, pot: c.pot ?? c.entry * c.members.length }));
 }
 
-/** Invites the picked friends to a challenge you just made (`POST /challenges/{id}/invites`, 204). Throws the server's reason. */
+/** Invites the picked friends to a challenge you just made (`POST /challenges/{id}/invites`, 204), 20 per call. Throws the server's reason. */
 export async function inviteFriendsToChallenge(id: string, userIds: string[]): Promise<void> {
-  if (userIds.length === 0) return;
-  let res: Response;
-  try {
-    res = await fetch(`/api/predictions/challenges/${id}/invites`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ userIds }),
-    });
-  } catch {
-    throw new ApiError("offline");
+  for (let i = 0; i < userIds.length; i += INVITE_BATCH) {
+    let res: Response;
+    try {
+      res = await fetch(`/api/predictions/challenges/${id}/invites`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ userIds: userIds.slice(i, i + INVITE_BATCH) }),
+      });
+    } catch {
+      throw new ApiError("offline");
+    }
+    if (!res.ok) throw await responseError(res);
   }
-  if (!res.ok) throw await responseError(res);
 }
 
 const Messages = z.object({

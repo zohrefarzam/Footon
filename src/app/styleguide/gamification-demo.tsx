@@ -62,7 +62,7 @@ export function GamificationDemo() {
 
       <div className="flex flex-wrap gap-2">
         <Button variant="secondary" size="sm" disabled={busy} onClick={() => grant(40)}>
-          +40 XP
+          +۴۰ امتیاز
         </Button>
         <Button variant="secondary" size="sm" disabled={busy || !lv} onClick={() => grant(levelsUp(1))}>
           Next level

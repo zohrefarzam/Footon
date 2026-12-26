@@ -5,6 +5,12 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClie
 
 import {
   AdminAccounts,
+  AdminEngagementSummary,
+  AdminQuestion,
+  AdminQuestionEngagementPage,
+  AdminQuestionImport,
+  AdminQuestionPage,
+  AdminQuizSettings,
   BoostResult,
   MatchPage,
   CompetitionPage,
@@ -16,6 +22,7 @@ import {
   UserActivityPage,
   UserPage,
   type BannerFields,
+  type QuestionFields,
   AdminShopItem,
   ShopPage,
   type ShopFields,
@@ -406,6 +413,110 @@ export function useMissingPersianCount(limit = 100) {
       return { count: res.teams.length, more: res.nextAfterId !== null, sample: res.teams.slice(0, 3) };
     },
     staleTime: 60_000,
+    retry: noRetryOnAuth,
+  });
+  useSignOutOn401(q.error);
+  return q;
+}
+
+// ---- daily questions
+
+export const QUESTIONS_PAGE_SIZE = 10;
+export const QUESTION_ENGAGEMENT_PAGE_SIZE = 5;
+
+export function useAdminQuestions(f: { search: string; active: boolean | null; page: number }) {
+  const q = useQuery({
+    queryKey: ["admin", "questions", f.search, f.active, f.page],
+    queryFn: () =>
+      adminFetch(`questions${query({ search: f.search, active: f.active ?? undefined, page: f.page, pageSize: QUESTIONS_PAGE_SIZE })}`, { schema: AdminQuestionPage }),
+    placeholderData: keepPreviousData,
+    retry: noRetryOnAuth,
+  });
+  useSignOutOn401(q.error);
+  return q;
+}
+
+/** An edit answers with the whole question: patch it into every cached page. */
+export function useSaveQuestion() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, fields }: { id: string; fields: QuestionFields }) =>
+      adminFetch(`questions/${encodeURIComponent(id)}`, { method: "PUT", body: fields, schema: AdminQuestion }),
+    onSuccess: (item) => {
+      qc.setQueriesData<AdminQuestionPage>({ queryKey: ["admin", "questions"] }, (data) =>
+        data && { ...data, items: data.items.map((x) => (x.id === item.id ? item : x)) },
+      );
+      qc.invalidateQueries({ queryKey: ["admin", "questions"], refetchType: "none" });
+    },
+  });
+}
+
+export function useCreateQuestion() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (fields: QuestionFields) => adminFetch("questions", { method: "POST", body: fields, schema: AdminQuestion }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "questions"] }),
+  });
+}
+
+export function useDeleteQuestion() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => adminFetch(`questions/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ["admin", "questions"] }), qc.invalidateQueries({ queryKey: ["admin", "question-engagement"] })]),
+  });
+}
+
+export function useQuestionSettings() {
+  const q = useQuery({
+    queryKey: ["admin", "question-settings"],
+    queryFn: () => adminFetch("questions/settings", { schema: AdminQuizSettings }),
+    staleTime: 60_000,
+    retry: noRetryOnAuth,
+  });
+  useSignOutOn401(q.error);
+  return q;
+}
+
+export function useSaveQuestionSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: AdminQuizSettings) => adminFetch("questions/settings", { method: "PUT", body, schema: AdminQuizSettings }),
+    onSuccess: (settings) => qc.setQueryData(["admin", "question-settings"], settings),
+  });
+}
+
+export function useImportQuestions() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => {
+      const body = new FormData();
+      body.append("file", file);
+      return adminFetch("questions/import", { method: "POST", body, schema: AdminQuestionImport });
+    },
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ["admin", "questions"] }), qc.invalidateQueries({ queryKey: ["admin", "question-engagement"] })]),
+  });
+}
+
+export type EngagementRange = { from: string; to: string };
+
+export function useQuestionEngagement(range: EngagementRange) {
+  const q = useQuery({
+    queryKey: ["admin", "question-engagement", "summary", range.from, range.to],
+    queryFn: () => adminFetch(`questions/engagement${query(range)}`, { schema: AdminEngagementSummary }),
+    placeholderData: keepPreviousData,
+    retry: noRetryOnAuth,
+  });
+  useSignOutOn401(q.error);
+  return q;
+}
+
+export function useQuestionEngagementRows(range: EngagementRange, page: number) {
+  const q = useQuery({
+    queryKey: ["admin", "question-engagement", "rows", range.from, range.to, page],
+    queryFn: () =>
+      adminFetch(`questions/engagement/questions${query({ ...range, page, pageSize: QUESTION_ENGAGEMENT_PAGE_SIZE })}`, { schema: AdminQuestionEngagementPage }),
+    placeholderData: keepPreviousData,
     retry: noRetryOnAuth,
   });
   useSignOutOn401(q.error);

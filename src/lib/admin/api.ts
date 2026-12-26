@@ -164,6 +164,60 @@ export type ShopFields = Pick<AdminShopItem, "nameEn" | "nameFa" | "detailEn" | 
 /** The list doesn't carry the score, so the PUT's answer (old and new) is the only place it shows. */
 export const PopularityResult = z.object({ oldScore: z.coerce.number(), newScore: z.coerce.number() });
 
+/** One daily question; `correctOption` is the 0-based index into `options`. */
+export const AdminQuestion = z.object({
+  id: z.string(),
+  text: z.string(),
+  options: z.array(z.string()),
+  correctOption: int,
+  isActive: z.boolean(),
+  createdAtUtc: UtcString,
+  updatedAtUtc: UtcString,
+});
+export type AdminQuestion = z.infer<typeof AdminQuestion>;
+export const AdminQuestionPage = z.object({ items: z.array(AdminQuestion), page: int, pageSize: int, total: int });
+export type AdminQuestionPage = z.infer<typeof AdminQuestionPage>;
+/** What a create or an edit sends: the question's fields, without its id or dates. */
+export type QuestionFields = Pick<AdminQuestion, "text" | "options" | "correctOption" | "isActive">;
+
+/** The daily quiz's schedule: coins per right answer, the round times and the zone they run in. */
+export const AdminQuizSettings = z.object({
+  coinsPerCorrectAnswer: int,
+  slots: z.array(z.string()),
+  timeZoneId: z.string(),
+});
+export type AdminQuizSettings = z.infer<typeof AdminQuizSettings>;
+
+export const AdminQuestionImport = z.object({
+  imported: int,
+  rejected: z.array(z.object({ row: int, reason: z.string() })),
+});
+export type AdminQuestionImport = z.infer<typeof AdminQuestionImport>;
+
+export const AdminEngagementSummary = z.object({
+  roundsOpened: int,
+  roundsCompleted: int,
+  served: int,
+  answered: int,
+  correct: int,
+  rightRate: z.coerce.number(),
+  uniquePlayers: int,
+});
+export type AdminEngagementSummary = z.infer<typeof AdminEngagementSummary>;
+
+export const AdminQuestionEngagement = z.object({
+  questionId: z.string(),
+  text: z.string(),
+  isActive: z.boolean(),
+  served: int,
+  answered: int,
+  correct: int,
+  rightRate: z.coerce.number(),
+});
+export type AdminQuestionEngagement = z.infer<typeof AdminQuestionEngagement>;
+export const AdminQuestionEngagementPage = z.object({ items: z.array(AdminQuestionEngagement), page: int, pageSize: int, total: int });
+export type AdminQuestionEngagementPage = z.infer<typeof AdminQuestionEngagementPage>;
+
 export type AdminErrorCode = "unauthorized" | "forbidden" | "not_found" | "bad_request" | "conflict" | "too_large" | "offline" | "server" | "invalid_response";
 
 export class AdminApiError extends Error {

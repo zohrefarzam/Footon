@@ -1,5 +1,6 @@
 import { AppShell } from "@/components/footon/app-shell";
 import { BoostBadge } from "@/components/footon/boost-badge";
+import { DailyQuestions } from "@/components/footon/daily-questions";
 import { HomeBigFixtures } from "@/components/footon/home-big-fixtures";
 import { FantasyUnlock } from "@/components/footon/fantasy-unlock";
 import { QuestsTile } from "@/components/footon/gamification/quests";
@@ -26,6 +27,8 @@ export default function HomePage() {
       <h1 className="sr-only">خانه</h1>
 
       <HomePromos />
+
+      {process.env.NEXT_PUBLIC_GAMIFICATION_API ? <DailyQuestions /> : null}
 
       {process.env.NEXT_PUBLIC_GAMIFICATION_API ? (
         <HomeBigFixtures />

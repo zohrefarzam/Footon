@@ -1,6 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { AdminApiError, AuditPage, CompetitionPage, ShopPage, TeamPage, adminErrorText, adminFetch, problemText, query, UploadedImage } from "./api";
+import {
+  AdminApiError,
+  AdminEngagementSummary,
+  AdminQuestionImport,
+  AdminQuestionPage,
+  AdminQuizSettings,
+  AuditPage,
+  CompetitionPage,
+  ShopPage,
+  TeamPage,
+  adminErrorText,
+  adminFetch,
+  problemText,
+  query,
+  UploadedImage,
+} from "./api";
 
 const team = { id: "42", name: "Arsenal", persianName: null, persianNamePinned: false, code: "ARS", country: "England", logo: null };
 
@@ -38,6 +53,23 @@ describe("admin api schemas", () => {
   it("builds a query string without empty values", () => {
     expect(query({ search: "", missingPersianOnly: true, afterId: null, limit: 25 })).toBe("?missingPersianOnly=true&limit=25");
     expect(query({ a: undefined })).toBe("");
+  });
+});
+
+describe("daily question schemas", () => {
+  it("reads a page of questions and the right option index as a number", () => {
+    const q = { id: "q1", text: "کدوم تیم؟", options: ["الف", "ب"], correctOption: "1", isActive: true, createdAtUtc: "2026-12-01T00:00:00Z", updatedAtUtc: "2026-12-01T00:00:00Z" };
+    const page = AdminQuestionPage.parse({ items: [q], page: "2", pageSize: 10, total: "31" });
+    expect(page.items[0]).toMatchObject({ id: "q1", correctOption: 1, options: ["الف", "ب"] });
+    expect([page.page, page.total]).toEqual([2, 31]);
+  });
+
+  it("reads settings, import rejections and the engagement summary as strings or numbers", () => {
+    expect(AdminQuizSettings.parse({ coinsPerCorrectAnswer: "50", slots: ["09:00", "21:00"], timeZoneId: "Asia/Tehran" }).coinsPerCorrectAnswer).toBe(50);
+    const imported = AdminQuestionImport.parse({ imported: "4", rejected: [{ row: "3", reason: "جواب درست نیست" }] });
+    expect(imported).toEqual({ imported: 4, rejected: [{ row: 3, reason: "جواب درست نیست" }] });
+    const summary = AdminEngagementSummary.parse({ roundsOpened: 3, roundsCompleted: "2", served: "120", answered: 80, correct: 60, rightRate: "0.75", uniquePlayers: "40" });
+    expect(summary).toMatchObject({ roundsCompleted: 2, served: 120, rightRate: 0.75, uniquePlayers: 40 });
   });
 });
 

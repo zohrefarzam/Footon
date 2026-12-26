@@ -1,4 +1,4 @@
-import { Crosshair, History, Image, Landmark, LayoutGrid, ListChecks, CalendarDays, Shield, ShoppingBag, Trophy, UserCog, Users } from "lucide-react";
+import { CircleHelp, Crosshair, History, Image, Landmark, LayoutGrid, ListChecks, CalendarDays, Shield, ShoppingBag, Trophy, UserCog, Users } from "lucide-react";
 
 /**
  * The admin's sections, in nav order. `note` is the one line under each on the overview.
@@ -8,6 +8,7 @@ export const ADMIN_SECTIONS = [
   { href: "/admin", icon: LayoutGrid, title: "نمای کلی", note: "", live: false },
   { href: "/admin/banners", icon: Image, title: "بنرهای اصلی", note: "بنرهای صفحهٔ خانه را عوض کن یا بنر تازه بذار", live: true },
   { href: "/admin/predictions", icon: Crosshair, title: "پیش‌بینی‌ها", note: "نوع‌ها، حداقل شرط، زمان قفل و بازی‌های ۲ برابر", live: false },
+  { href: "/admin/questions", icon: CircleHelp, title: "سؤال روز", note: "سؤال‌ها، جایزهٔ هر جواب درست، نوبت‌های روز و آمار شرکت", live: true },
   { href: "/admin/shop", icon: ShoppingBag, title: "فروشگاه", note: "قیمت، سطح لازم و کالاهای تازه", live: true },
   { href: "/admin/missions", icon: ListChecks, title: "مأموریت‌ها", note: "هدف، جایزه و روشن یا خاموش", live: false },
   { href: "/admin/treasury", icon: Landmark, title: "خزانه‌داری", note: "قانون‌های سکه: ورودی، سوزاندن، جایزه‌ها", live: false },

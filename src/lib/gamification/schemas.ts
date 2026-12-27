@@ -181,6 +181,27 @@ export type Quest = z.infer<typeof Quest>;
 export const QuestBoard = z.object({ quests: z.array(Quest), serverNow: z.string() });
 export type QuestBoard = z.infer<typeof QuestBoard>;
 
+const count = z.coerce.number().int();
+export const StarterMissionItem = z.object({
+  id: z.string(),
+  title: z.string(),
+  status: z.string(),
+  reward: count,
+  done: z.boolean(),
+});
+export type StarterMissionItem = z.infer<typeof StarterMissionItem>;
+export const WeeklyMission = z.object({ title: z.string(), progress: count, target: count, reward: count });
+export type WeeklyMission = z.infer<typeof WeeklyMission>;
+export const MissionCap = z.object({ label: z.string(), earned: count, cap: count, period: z.string() });
+export type MissionCap = z.infer<typeof MissionCap>;
+/** `/wallet/missions`: first-week starter missions, this week's missions, and coin caps. */
+export const WalletMissions = z.object({
+  starter: z.object({ day: count, of: count, earned: count, target: count, items: z.array(StarterMissionItem) }),
+  weekly: z.array(WeeklyMission),
+  caps: z.array(MissionCap),
+});
+export type WalletMissions = z.infer<typeof WalletMissions>;
+
 export const ShopSlot = z.enum(["kit", "stadium", "boots", "frame", "freeze"]);
 export type ShopSlot = z.infer<typeof ShopSlot>;
 

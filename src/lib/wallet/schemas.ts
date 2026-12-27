@@ -6,18 +6,12 @@
  */
 import { z } from "zod";
 
+import { WalletMissions } from "@/lib/gamification/schemas";
 import type { CoinEntry, Mission } from "@/lib/mock-data";
 
 const n = z.coerce.number();
 
-export const MissionsResponse = z.object({
-  starter: z.object({
-    day: n,
-    items: z.array(z.object({ id: z.string(), title: z.string(), status: z.string(), reward: n, done: z.boolean() })),
-  }),
-  weekly: z.array(z.object({ title: z.string(), progress: n, target: n, reward: n })),
-  caps: z.array(z.object({ label: z.string(), earned: n, cap: n, period: z.string() })),
-});
+export const MissionsResponse = WalletMissions;
 
 export const EarnRules = z.array(z.object({ title: z.string(), condition: z.string(), cap: z.string(), reward: z.string() }));
 

@@ -18,12 +18,18 @@ import {
   AdminBanner,
   AdminBanners,
   AdminUser,
+  AdminMission,
+  FeedbackPage,
+  MissionPage,
   UploadedImage,
   UserActivityPage,
   UserPage,
   type BannerFields,
   type QuestionFields,
+  type MissionFields,
   AdminShopItem,
+  AdminTreasuryEntryPage,
+  AdminTreasuryReport,
   ShopPage,
   type ShopFields,
   AdminApiError,
@@ -318,6 +324,94 @@ export function useSetSuspension() {
       qc.invalidateQueries({ queryKey: ["admin", "users"], refetchType: "none" });
     },
   });
+}
+
+// ---- starter missions
+
+export const MISSIONS_PAGE_SIZE = 10;
+export type MissionFilter = { search: string; active: boolean | null; page: number };
+
+export function useAdminMissions(f: MissionFilter) {
+  const q = useQuery({
+    queryKey: ["admin", "missions", f.search, f.active, f.page],
+    queryFn: () =>
+      adminFetch(`starter-missions${query({ search: f.search, active: f.active ?? undefined, page: f.page, pageSize: MISSIONS_PAGE_SIZE })}`, { schema: MissionPage }),
+    placeholderData: keepPreviousData,
+    retry: noRetryOnAuth,
+  });
+  useSignOutOn401(q.error);
+  return q;
+}
+
+/** An edit answers with the whole mission: patch it into every cached page. */
+export function useSaveMission() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, fields }: { id: string; fields: MissionFields }) =>
+      adminFetch(`starter-missions/${encodeURIComponent(id)}`, { method: "PUT", body: fields, schema: AdminMission }),
+    onSuccess: (item) => {
+      qc.setQueriesData<MissionPage>({ queryKey: ["admin", "missions"] }, (data) =>
+        data && { ...data, items: data.items.map((x) => (x.id === item.id ? item : x)) },
+      );
+      qc.invalidateQueries({ queryKey: ["admin", "missions"], refetchType: "none" });
+    },
+  });
+}
+
+export function useCreateMission() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (fields: MissionFields) => adminFetch("starter-missions", { method: "POST", body: { id: null, ...fields }, schema: AdminMission }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "missions"] }),
+  });
+}
+
+// ---- feedback
+
+export const FEEDBACK_PAGE_SIZE = 10;
+
+export function useAdminFeedback(page: number) {
+  const q = useQuery({
+    queryKey: ["admin", "feedback", page],
+    queryFn: () => adminFetch(`feedback${query({ page, pageSize: FEEDBACK_PAGE_SIZE })}`, { schema: FeedbackPage }),
+    placeholderData: keepPreviousData,
+    retry: noRetryOnAuth,
+  });
+  useSignOutOn401(q.error);
+  return q;
+}
+
+// ---- treasury
+
+export type TreasuryFilter = { from: string; to: string; currency: string; kind: string };
+
+export function useTreasuryReport(f: TreasuryFilter) {
+  const q = useQuery({
+    queryKey: ["admin", "treasury", "report", f.from, f.to, f.currency, f.kind],
+    queryFn: () => adminFetch(`treasury/report${query({ from: f.from, to: f.to, currency: f.currency, kind: f.kind })}`, { schema: AdminTreasuryReport }),
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+    retry: noRetryOnAuth,
+  });
+  useSignOutOn401(q.error);
+  return q;
+}
+
+export const TREASURY_ENTRIES_PAGE_SIZE = 10;
+
+export function useTreasuryEntries(f: TreasuryFilter & { userId: string }) {
+  const q = useInfiniteQuery({
+    queryKey: ["admin", "treasury", "entries", f.from, f.to, f.currency, f.kind, f.userId],
+    queryFn: ({ pageParam }) =>
+      adminFetch(`treasury/entries${query({ from: f.from, to: f.to, currency: f.currency, kind: f.kind, userId: f.userId, cursor: pageParam, limit: TREASURY_ENTRIES_PAGE_SIZE })}`, {
+        schema: AdminTreasuryEntryPage,
+      }),
+    initialPageParam: null as number | null,
+    getNextPageParam: (last) => last.nextCursor,
+    retry: noRetryOnAuth,
+  });
+  useSignOutOn401(q.error);
+  return q;
 }
 
 // ---- admin accounts

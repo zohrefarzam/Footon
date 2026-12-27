@@ -40,7 +40,7 @@ describe("FeedbackForm", () => {
     const box = screen.getByLabelText("پیام تو");
     await userEvent.type(box, "سلام، یه پیشنهاد خوب برای بازی دارم.");
     await userEvent.click(screen.getByRole("button", { name: "فرستادن پیام" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("راه ارسال مستقیم");
+    expect(await screen.findByRole("alert")).toHaveTextContent("راه ارسال پیام");
     expect(box).toHaveValue("سلام، یه پیشنهاد خوب برای بازی دارم.");
   });
 });

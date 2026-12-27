@@ -218,6 +218,92 @@ export type AdminQuestionEngagement = z.infer<typeof AdminQuestionEngagement>;
 export const AdminQuestionEngagementPage = z.object({ items: z.array(AdminQuestionEngagement), page: int, pageSize: int, total: int });
 export type AdminQuestionEngagementPage = z.infer<typeof AdminQuestionEngagementPage>;
 
+/** A note a player sent from the About page. */
+export const AdminFeedback = z.object({
+  id: z.string(),
+  userId: z.string(),
+  username: z.string(),
+  text: z.string(),
+  contact: z.string().nullable(),
+  submittedAtUtc: UtcString,
+});
+export type AdminFeedback = z.infer<typeof AdminFeedback>;
+export const FeedbackPage = z.object({ items: z.array(AdminFeedback), page: int, pageSize: int, total: int });
+export type FeedbackPage = z.infer<typeof FeedbackPage>;
+
+/** Coin ledger totals for a range: what went into player wallets, what left, and the net. */
+export const AdminTreasuryKindTotal = z.object({
+  currency: z.string(),
+  kind: z.string(),
+  isAppFlow: z.boolean(),
+  credited: int,
+  debited: int,
+  net: int,
+  entryCount: int,
+});
+export type AdminTreasuryKindTotal = z.infer<typeof AdminTreasuryKindTotal>;
+
+export const AdminTreasuryDayTotal = z.object({
+  date: z.string(),
+  currency: z.string(),
+  credited: int,
+  debited: int,
+  net: int,
+  entryCount: int,
+});
+export type AdminTreasuryDayTotal = z.infer<typeof AdminTreasuryDayTotal>;
+
+export const AdminTreasuryReport = z.object({
+  from: z.string(),
+  to: z.string(),
+  totalCredited: int,
+  totalDebited: int,
+  netChange: int,
+  entryCount: int,
+  kinds: z.array(AdminTreasuryKindTotal),
+  days: z.array(AdminTreasuryDayTotal),
+});
+export type AdminTreasuryReport = z.infer<typeof AdminTreasuryReport>;
+
+/** One wallet movement. `amount` is signed (positive credited, negative debited). */
+export const AdminTreasuryEntry = z.object({
+  id: int,
+  userId: z.string(),
+  occurredAtUtc: UtcString,
+  currency: z.string(),
+  kind: z.string(),
+  amount: int,
+  balanceAfter: int,
+  title: z.string(),
+  context: z.string().nullable(),
+});
+export type AdminTreasuryEntry = z.infer<typeof AdminTreasuryEntry>;
+
+export const AdminTreasuryEntryPage = z.object({
+  items: z.array(AdminTreasuryEntry),
+  nextCursor: int.nullable(),
+});
+export type AdminTreasuryEntryPage = z.infer<typeof AdminTreasuryEntryPage>;
+
+/** A first-week starter mission; `metric` is the action the server counts. */
+export const AdminMission = z.object({
+  id: z.string(),
+  titleEn: z.string(),
+  titleFa: z.string(),
+  metric: z.string(),
+  target: int,
+  rewardCoins: int,
+  sortOrder: int,
+  isActive: z.boolean(),
+  createdAtUtc: UtcString,
+  updatedAtUtc: UtcString,
+});
+export type AdminMission = z.infer<typeof AdminMission>;
+export const MissionPage = z.object({ items: z.array(AdminMission), page: int, pageSize: int, total: int });
+export type MissionPage = z.infer<typeof MissionPage>;
+/** What a create or an edit sends: the mission's fields, without its id or dates. */
+export type MissionFields = Pick<AdminMission, "titleEn" | "titleFa" | "metric" | "target" | "rewardCoins" | "sortOrder" | "isActive">;
+
 export type AdminErrorCode = "unauthorized" | "forbidden" | "not_found" | "bad_request" | "conflict" | "too_large" | "offline" | "server" | "invalid_response";
 
 export class AdminApiError extends Error {

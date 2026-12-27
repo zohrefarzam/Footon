@@ -2,14 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, ChevronRight, FlaskConical, KeyRound, Shield, TriangleAlert, X } from "lucide-react";
+import { Check, ChevronRight, KeyRound, Shield, TriangleAlert, X } from "lucide-react";
 
 import { PitchMarkings } from "@/components/footon/pitch-markings";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { AuditAction, AuditOutcome } from "@/lib/admin/api";
-import { useAdmins, useAuditWindow, useMissingPersianCount } from "@/lib/admin/queries";
+import { useAdminMissions, useAdmins, useAuditWindow, useMissingPersianCount } from "@/lib/admin/queries";
 import { actionsPerDay, outcomeSplit, topBy, type DayCount } from "@/lib/admin/stats";
-import { useAdmin } from "@/lib/admin/store";
 import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ChartCard, Donut } from "./charts";
@@ -35,8 +34,8 @@ function OutcomeGlyph({ outcome }: { outcome: AuditOutcome }) {
 
 /**
  * The admin's home: what happened in the panel lately, from the backend's audit log, as the one hero chart;
- * a line of what needs you; parts-of-a-whole donuts (outcomes, admin accounts, demo missions); the busiest admins
- * and commands; then the demo sections' numbers, marked as demo.
+ * a line of what needs you; parts-of-a-whole donuts (outcomes, admin accounts, starter missions); the busiest admins
+ * and commands.
  * Navigation lives in the shell: the sidebar on desktop, the top bar menu on phones.
  */
 export function AdminOverview() {
@@ -65,8 +64,6 @@ export function AdminOverview() {
         <TopList title="پرکارترین ادمین‌ها" rows={topBy(actions, (a) => a.adminUsername)} ready={audit.isSuccess} />
         <TopList title="کارهای پرتکرار" rows={topBy(actions, (a) => a.command)} ready={audit.isSuccess} />
       </div>
-
-      <DemoNumbers />
     </>
   );
 }
@@ -282,20 +279,27 @@ function AdminsDonut() {
   );
 }
 
-const QUEST_KINDS = [
-  { key: "daily", label: "روزانه" },
-  { key: "weekly", label: "هفتگی" },
-  { key: "seasonal", label: "فصلی" },
-  { key: "group", label: "گروهی" },
-] as const;
-
-/** Demo data: the in-memory missions, turned-on ones by kind. */
+/** Starter missions from the backend: on and off counts over the whole list. */
 function MissionsDonut() {
-  const quests = useAdmin((s) => s.quests);
-  const on = quests.filter((q) => q.enabled);
+  const on = useAdminMissions({ search: "", active: true, page: 1 });
+  const off = useAdminMissions({ search: "", active: false, page: 1 });
+  const error = on.error ?? off.error;
   return (
-    <ChartCard title="مأموریت‌های روشن بر اساس نوع" demo action={<QuietLink href="/admin/missions">مأموریت‌ها</QuietLink>}>
-      <Donut total="مأموریت" slices={QUEST_KINDS.map((k) => ({ key: k.key, label: k.label, value: on.filter((q) => q.kind === k.key).length }))} />
+    <ChartCard title="مأموریت‌های شروع هفتهٔ اول" action={<QuietLink href="/admin/missions">مأموریت‌ها</QuietLink>}>
+      {on.isPending || off.isPending ? (
+        <DonutSkeleton />
+      ) : error ? (
+        <LoadError error={error} onRetry={() => (on.refetch(), off.refetch())} />
+      ) : (
+        <Donut
+          total="مأموریت"
+          empty="هنوز مأموریتی ثبت نشده."
+          slices={[
+            { key: "on", label: "روشن", value: on.data?.total ?? 0 },
+            { key: "off", label: "خاموش", value: off.data?.total ?? 0 },
+          ]}
+        />
+      )}
     </ChartCard>
   );
 }
@@ -343,29 +347,3 @@ function TopList({ title, rows, ready }: { title: string; rows: { name: string; 
   );
 }
 
-// ---- demo sections, labelled as such
-
-function DemoNumbers() {
-  const s = useAdmin();
-  const items: { href: string; label: string; value: string; coin?: boolean }[] = [
-    { href: "/admin/missions", label: "مأموریت فعال", value: formatNumber(s.quests.filter((q) => q.enabled).length) },
-  ];
-  return (
-    <section aria-labelledby="demo" className="rounded-xl border border-dashed border-line-strong bg-dots p-4 lg:p-5">
-      <h2 id="demo" className="flex items-center gap-2 text-[13px] font-medium text-muted-foreground">
-        <FlaskConical className="size-4" aria-hidden="true" />
-        دادهٔ آزمایشی: این بخش‌ها هنوز به سرور وصل نیستن
-      </h2>
-      <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-5">
-        {items.map((it) => (
-          <li key={it.label}>
-            <Link href={it.href} className="block rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60">
-              <span className={cn("block font-display text-[22px] leading-tight font-bold", it.coin && "text-live")}>{it.value}</span>
-              <span className="block text-xs text-muted-foreground">{it.label}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}

@@ -9,7 +9,9 @@
  * tests. They don't exist on the real API: there, live results are pushed by
  * the server and land through the same `applyReward()`.
  */
+import { STARTER_DAYS } from "@/lib/economy";
 import { formatNumber } from "@/lib/format";
+import { starter as mockStarter } from "@/lib/mock-data";
 import { mockConfig, defaultFlags } from "../config";
 import { matchDayKey } from "../day";
 import { curveFor, tierFor } from "../level";
@@ -22,6 +24,7 @@ import {
   type PurchaseResult,
   type Quest,
   type QuestBoard,
+  type WalletMissions,
   type ShopItem,
   type ShopSlot,
   type FeatureFlags,
@@ -415,6 +418,24 @@ export function createMockApi(opts: MockOptions = {}): MockGamificationApi {
       respond((): QuestBoard => {
         rollDay(tzNow());
         return { quests: activeQuests(levelFromXp(s.totalXp, curve, config.maxLevel)).map(toQuest), serverNow: now().toISOString() };
+      }),
+    getMissions: () =>
+      respond((): WalletMissions => {
+        rollDay(tzNow());
+        const items = mockStarter.missions.map((m) => ({ id: m.id, title: m.title, status: m.done ?? "", reward: m.coins, done: !!m.done }));
+        return {
+          starter: {
+            day: mockStarter.day,
+            of: STARTER_DAYS,
+            earned: items.reduce((sum, m) => sum + (m.done ? m.reward : 0), 0),
+            target: items.reduce((sum, m) => sum + m.reward, 0),
+            items,
+          },
+          weekly: activeQuests(levelFromXp(s.totalXp, curve, config.maxLevel))
+            .filter((q) => q.kind === "weekly")
+            .map((q) => ({ title: q.title, progress: s.quests[q.id]?.progress ?? 0, target: q.target, reward: q.reward.coins })),
+          caps: [],
+        };
       }),
     getShop: () => respond(() => ({ items: SHOP.map(toItem) })),
     markShopSeen: () =>

@@ -11,7 +11,6 @@ import {
   toStreak,
   type GamificationConfig,
   type PurchaseResult,
-  type QuestBoard,
   type RewardResult,
   type ShopCatalog,
   type UserProgress,
@@ -22,7 +21,7 @@ export const gamificationKeys = {
   flags: ["gamification", "flags"] as const,
   progress: ["gamification", "progress"] as const,
   badges: ["gamification", "badges"] as const,
-  quests: ["gamification", "quests"] as const,
+  missions: ["gamification", "missions"] as const,
   shop: ["gamification", "shop"] as const,
   club: (userId = "me") => ["gamification", "club", userId] as const,
 };
@@ -72,7 +71,7 @@ export function useEquip() {
   });
 }
 
-export const useQuests = () => useQuery({ queryKey: gamificationKeys.quests, queryFn: api.getQuests, staleTime: 60_000 });
+export const useMissions = () => useQuery({ queryKey: gamificationKeys.missions, queryFn: api.getMissions, staleTime: 60_000 });
 export const useBadges = () => useQuery({ queryKey: gamificationKeys.badges, queryFn: api.getBadges, staleTime: 60_000 });
 
 /**
@@ -134,20 +133,7 @@ export function applyReward(qc: QueryClient, result: RewardResult) {
     void qc.invalidateQueries({ queryKey: gamificationKeys.progress });
   }
   if (result.newBadges.length > 0) void qc.invalidateQueries({ queryKey: gamificationKeys.badges });
-  if (result.questProgress.length > 0) {
-    const byId = new Map(result.questProgress.map((q) => [q.questId, q]));
-    qc.setQueryData<QuestBoard>(gamificationKeys.quests, (board) =>
-      board
-        ? {
-            ...board,
-            quests: board.quests.map((q) => {
-              const u = byId.get(q.id);
-              return u ? { ...q, progress: u.progress, completed: q.completed || u.completedNow || u.progress >= u.target } : q;
-            }),
-          }
-        : board,
-    );
-  }
+  if (result.questProgress.length > 0) void qc.invalidateQueries({ queryKey: gamificationKeys.missions });
 
   const items = expandReward(result, prev ? { totalXp: prev.totalXp, level: prev.level } : null, config ? (l) => tierFor(l, config).id : undefined);
   celebrations.getState().enqueue(result.id, items);

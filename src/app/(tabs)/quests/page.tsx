@@ -1,11 +1,11 @@
 import { AppShell } from "@/components/footon/app-shell";
 import { BackButton } from "@/components/footon/back-button";
-import { QuestList } from "@/components/footon/gamification/quests";
+import { StarterMissionList, WeeklyMissionList } from "@/components/footon/gamification/quests";
 
 /**
- * Every open quest: today's, this week's (locked below its level) and the
- * long ones for the season and your league. Reached from Home's quests tile.
- * No lime CTA: quests move by playing.
+ * Missions from `/wallet/missions`: the first week's starter missions and this
+ * week's missions. Reached from Home's quests tile. No lime CTA: missions move
+ * by playing.
  */
 export default function QuestsPage() {
   return (
@@ -14,9 +14,8 @@ export default function QuestsPage() {
         <BackButton href="/" />
         <h1 className="text-[22px] leading-tight font-bold">مأموریت‌ها</h1>
       </header>
-      <QuestList kinds={["daily"]} title="امروز" />
-      <QuestList kinds={["weekly"]} title="این هفته" feature="weeklyQuests" />
-      <QuestList kinds={["seasonal", "group"]} title="فصل و لیگ" />
+      <StarterMissionList title="هفتهٔ اول" />
+      <WeeklyMissionList title="این هفته" feature="weeklyQuests" />
     </AppShell>
   );
 }

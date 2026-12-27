@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import Link from "next/link";
-import { CalendarRange, Check, ChevronRight, CircleDot, Leaf, ListChecks, Swords, Users, UsersRound, type LucideIcon } from "lucide-react";
+import { CalendarRange, Check, ChevronRight, ListChecks } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 
 import { Coin } from "@/components/footon/coin";
@@ -10,9 +10,9 @@ import { homeTile } from "@/components/footon/fantasy-unlock";
 import { SectionHeading } from "@/components/footon/section-heading";
 import { Card, CardRow } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatNumber, formatSigned, formatTimeLeft } from "@/lib/gamification/format";
-import { useQuests } from "@/lib/gamification/queries";
-import type { FeatureId, Quest } from "@/lib/gamification/schemas";
+import { formatNumber } from "@/lib/gamification/format";
+import { useMissions } from "@/lib/gamification/queries";
+import type { FeatureId, StarterMissionItem, WeeklyMission } from "@/lib/gamification/schemas";
 import { copy } from "@/lib/gamification/strings";
 import { track } from "@/lib/track";
 import { cn } from "@/lib/utils";
@@ -20,109 +20,146 @@ import { CelebrationToast } from "./celebration-toast";
 import { XpTrack } from "./level-progress-bar";
 import { LockedFeatureGate } from "./locked-feature-gate";
 
-/** Each kind of quest has its own shape. */
-const DAILY_ICON: Record<NonNullable<Quest["difficulty"]>, LucideIcon> = { easy: CircleDot, social: Users, challenge: Swords };
-const KIND_ICON: Record<Quest["kind"], LucideIcon> = { daily: CircleDot, weekly: CalendarRange, seasonal: Leaf, group: UsersRound };
-
-function QuestIcon({ quest: q }: { quest: Pick<Quest, "kind" | "difficulty"> }) {
-  const Icon = q.kind === "daily" && q.difficulty ? DAILY_ICON[q.difficulty] : KIND_ICON[q.kind];
-  return <Icon className="size-4" strokeWidth={2.2} />;
-}
-
-function timeLeft(q: Quest, serverNow: string) {
-  const left = formatTimeLeft(Date.parse(q.expiresAt) - Date.parse(serverNow));
-  return q.kind === "daily" || q.kind === "weekly" ? copy.resetsIn(left) : copy.endsIn(left);
-}
-
-/**
- * One quest as a row inside a list card: what to do, how far along (neutral
- * track + display numbers), and what it pays (XP neutral, coins amber). Done
- * rows go quiet with a soft-lime check that pops in once.
- */
-export function QuestCard({ quest: q, serverNow }: { quest: Quest; serverNow: string }) {
+function DoneCheck() {
   const reduce = useReducedMotion();
-  const label = q.difficulty ? copy.questDifficulty[q.difficulty] : copy.questKind[q.kind];
-
   return (
-    <CardRow aria-label={copy.questAria(q.title, q.progress, q.target, q.completed)} data-quest={q.id} className="items-start">
+    <motion.span
+      initial={reduce ? false : { scale: 0.4, opacity: 0 }}
+      animate={{ scale: 1, opacity: 1 }}
+      transition={{ type: "spring", stiffness: 500, damping: 22 }}
+    >
+      <Check className="size-4" strokeWidth={2.6} />
+    </motion.span>
+  );
+}
+
+function MissionReward({ coins, muted }: { coins: number; muted?: boolean }) {
+  return (
+    <div aria-hidden="true" className={cn("flex shrink-0 flex-col items-end", muted && "opacity-60")}>
+      <span className="inline-flex items-center gap-1 font-display text-[15px] leading-none font-bold text-live">
+        <Coin className="size-3.5 text-[7px]" />
+        {formatNumber(coins)}
+      </span>
+    </div>
+  );
+}
+
+function StarterCard({ mission: m }: { mission: StarterMissionItem }) {
+  return (
+    <CardRow aria-label={copy.questAria(m.title, m.done ? 1 : 0, 1, m.done)} data-quest={m.id} className="items-start">
       <span
         aria-hidden="true"
-        className={cn("relative mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-sm", q.completed ? "bg-primary-soft text-primary" : "bg-surface-3 text-foreground")}
+        className={cn("mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-sm", m.done ? "bg-primary-soft text-primary" : "bg-surface-3 text-foreground")}
       >
-        {q.completed ? (
-          <motion.span
-            key="done"
-            initial={reduce ? false : { scale: 0.4, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ type: "spring", stiffness: 500, damping: 22 }}
-          >
-            <Check className="size-4" strokeWidth={2.6} />
-          </motion.span>
-        ) : (
-          <QuestIcon quest={q} />
-        )}
+        {m.done ? <DoneCheck /> : <ListChecks className="size-4" strokeWidth={2.2} />}
       </span>
       <div aria-hidden="true" className="min-w-0 flex-1">
-        <p className={cn("text-[15px] leading-snug font-semibold", q.completed && "text-muted-foreground")}>{q.title}</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          {label} • {q.completed ? copy.questDone : timeLeft(q, serverNow)}
-        </p>
-        {!q.completed && (
-          <div className="mt-2 flex items-center gap-2.5">
-            <XpTrack pct={q.progress / q.target} className="flex-1" />
-            <span className="shrink-0 font-display text-sm font-bold">
-              {formatNumber(q.progress)}
-              <span className="text-muted-foreground">/{formatNumber(q.target)}</span>
-            </span>
-          </div>
-        )}
+        <p className={cn("text-[15px] leading-snug font-semibold", m.done && "text-muted-foreground")}>{m.title}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">{m.status || (m.done ? copy.questDone : copy.questOpen)}</p>
       </div>
-      <div aria-hidden="true" className={cn("flex shrink-0 flex-col items-end gap-0.5", q.completed && "opacity-60")}>
-        <span className="font-display text-[15px] leading-none font-bold">{formatSigned(q.reward.xp)} امتیاز</span>
-        <span className="inline-flex items-center gap-1 font-display text-[15px] leading-none font-bold text-live">
-          <Coin className="size-3.5 text-[7px]" />
-          {formatNumber(q.reward.coins)}
-        </span>
-      </div>
+      <MissionReward coins={m.reward} muted={m.done} />
     </CardRow>
   );
 }
 
-/**
- * Quests of some kinds as one divided card. Expired quests never show: the
- * server just stops sending them (no message, no penalty). With `feature`,
- * the list sits behind its unlock level and shows locked until then.
- */
-export function QuestList({ kinds, title, feature, className }: { kinds: Quest["kind"][]; title: string; feature?: FeatureId; className?: string }) {
-  const board = useQuests().data;
-  const quests = board?.quests.filter((q) => kinds.includes(q.kind)) ?? [];
-  const done = quests.filter((q) => q.completed).length;
+function WeeklyCard({ mission: m }: { mission: WeeklyMission }) {
+  const done = m.progress >= m.target;
+  return (
+    <CardRow aria-label={copy.questAria(m.title, m.progress, m.target, done)} className="items-start">
+      <span
+        aria-hidden="true"
+        className={cn("mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-sm", done ? "bg-primary-soft text-primary" : "bg-surface-3 text-foreground")}
+      >
+        {done ? <DoneCheck /> : <CalendarRange className="size-4" strokeWidth={2.2} />}
+      </span>
+      <div aria-hidden="true" className="min-w-0 flex-1">
+        <p className={cn("text-[15px] leading-snug font-semibold", done && "text-muted-foreground")}>{m.title}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          {copy.questKind.weekly} • {done ? copy.questDone : copy.questInProgress}
+        </p>
+        {!done && (
+          <div className="mt-2 flex items-center gap-2.5">
+            <XpTrack pct={m.progress / m.target} className="flex-1" />
+            <span className="shrink-0 font-display text-sm font-bold">
+              {formatNumber(m.progress)}
+              <span className="text-muted-foreground">/{formatNumber(m.target)}</span>
+            </span>
+          </div>
+        )}
+      </div>
+      <MissionReward coins={m.reward} muted={done} />
+    </CardRow>
+  );
+}
+
+/** First-week starter missions from `/wallet/missions`, as one divided card. */
+export function StarterMissionList({ title = copy.questsFirstWeek, className }: { title?: string; className?: string }) {
+  const id = useId();
+  const data = useMissions().data;
+  const items = data?.starter.items ?? [];
+  const done = items.filter((m) => m.done).length;
   const viewed = useRef(false);
 
   useEffect(() => {
-    if (!board || viewed.current || quests.length === 0) return;
+    if (!data || viewed.current || items.length === 0) return;
     viewed.current = true;
-    track("quest_list_viewed", { count: quests.length });
-  }, [board, quests.length]);
+    track("quest_list_viewed", { count: items.length });
+  }, [data, items.length]);
 
-  const list = board ? (
+  if (data && items.length === 0) return null;
+
+  return (
+    <section aria-labelledby={id} className={cn("flex flex-col gap-2.5", className)}>
+      <SectionHeading
+        id={id}
+        title={title}
+        meta={data && items.length > 0 ? <span className="ms-auto text-xs text-muted-foreground">{copy.doneOf(done, items.length)}</span> : undefined}
+      />
+      {data ? (
+        <Card className="overflow-hidden">
+          {items.map((m) => (
+            <StarterCard key={m.id} mission={m} />
+          ))}
+        </Card>
+      ) : (
+        <Skeleton className="h-[150px] rounded-xl" />
+      )}
+    </section>
+  );
+}
+
+/** This week's missions from `/wallet/missions`, with their progress. `feature` gates them behind a level. */
+export function WeeklyMissionList({ title = copy.questsWeek, feature, className }: { title?: string; feature?: FeatureId; className?: string }) {
+  const id = useId();
+  const data = useMissions().data;
+  const weekly = data?.weekly ?? [];
+  const done = weekly.filter((m) => m.progress >= m.target).length;
+  const viewed = useRef(false);
+
+  useEffect(() => {
+    if (!data || viewed.current || weekly.length === 0) return;
+    viewed.current = true;
+    track("quest_list_viewed", { count: weekly.length });
+  }, [data, weekly.length]);
+
+  if (data && weekly.length === 0 && !feature) return null;
+
+  const list = data ? (
     <Card className="overflow-hidden">
-      {quests.map((q) => (
-        <QuestCard key={q.id} quest={q} serverNow={board.serverNow} />
+      {weekly.map((m, i) => (
+        <WeeklyCard key={`${m.title}-${i}`} mission={m} />
       ))}
     </Card>
   ) : (
     <Skeleton className="h-[150px] rounded-xl" />
   );
 
-  if (board && quests.length === 0 && !feature) return null;
-
   return (
-    <section aria-labelledby={`quests-${kinds.join("-")}`} className={cn("flex flex-col gap-2.5", className)}>
+    <section aria-labelledby={id} className={cn("flex flex-col gap-2.5", className)}>
       <SectionHeading
-        id={`quests-${kinds.join("-")}`}
+        id={id}
         title={title}
-        meta={board && quests.length > 0 ? <span className="ms-auto text-xs text-muted-foreground">{copy.doneOf(done, quests.length)}</span> : undefined}
+        meta={data && weekly.length > 0 ? <span className="ms-auto text-xs text-muted-foreground">{copy.doneOf(done, weekly.length)}</span> : undefined}
       />
       {feature ? (
         <LockedFeatureGate feature={feature} variant="row" title={copy.weeklyQuests} className="rounded-xl border border-dashed border-line-strong">
@@ -136,20 +173,21 @@ export function QuestList({ kinds, title, feature, className }: { kinds: Quest["
 }
 
 /**
- * Home's one line about quests: today's "N of M done" and the next open daily
- * quest with its track, linking to /quests. All done → a soft-lime check.
- * Keeps Home short; the lists live on /quests.
+ * Home's one line about missions: starter missions' "N of M done" and the next
+ * open one, linking to /quests. All done → a soft-lime check.
  */
 export function QuestsTile({ className }: { className?: string }) {
-  const board = useQuests().data;
-  if (!board) return <Skeleton className={cn("h-[94px] min-w-0 rounded-xl", className)} />;
+  const data = useMissions().data;
+  if (!data) return <Skeleton className={cn("h-[94px] min-w-0 rounded-xl", className)} />;
 
-  const daily = board.quests.filter((q) => q.kind === "daily");
-  const done = daily.filter((q) => q.completed).length;
-  const next = daily.find((q) => !q.completed);
+  const items = data.starter.items;
+  const done = items.filter((m) => m.done).length;
+  const next = items.find((m) => !m.done);
+  const allDone = items.length > 0 && !next;
+  const caption = next ? next.title : items.length ? copy.allDoneMissions : copy.noMissions;
   const label = next
-    ? `${copy.questsTitle}، ${copy.doneOf(done, daily.length)}. ${copy.next}: ${copy.questAria(next.title, next.progress, next.target, false)}`
-    : `${copy.questsTitle}، ${copy.allDoneToday}`;
+    ? `${copy.questsTitle}، ${copy.doneOf(done, items.length)}. ${copy.next}: ${copy.questAria(next.title, 0, 1, false)}`
+    : `${copy.questsTitle}، ${caption}`;
 
   return (
     <Link
@@ -162,20 +200,20 @@ export function QuestsTile({ className }: { className?: string }) {
       )}
     >
       <span aria-hidden="true" className="flex items-center gap-2">
-        <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-sm", next ? "bg-surface-3 text-foreground" : "bg-primary-soft text-primary")}>
-          {next ? <ListChecks className="size-4" strokeWidth={2.2} /> : <Check className="size-4" strokeWidth={2.6} />}
+        <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-sm", allDone ? "bg-primary-soft text-primary" : "bg-surface-3 text-foreground")}>
+          {allDone ? <Check className="size-4" strokeWidth={2.6} /> : <ListChecks className="size-4" strokeWidth={2.2} />}
         </span>
         <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{copy.questsTitle}</span>
         <ChevronRight className="size-3.5 shrink-0 text-muted-foreground max-[359px]:hidden transition-transform duration-200 ease-spring group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 rtl:rotate-180" />
       </span>
       <span aria-hidden="true" className="truncate text-xs text-muted-foreground">
-        {next ? next.title : copy.allDoneToday}
+        {caption}
       </span>
       <span aria-hidden="true" className="flex items-center gap-2">
-        <XpTrack pct={daily.length ? done / daily.length : 0} className="flex-1" fillClassName={next ? undefined : "bg-primary"} />
+        <XpTrack pct={items.length ? done / items.length : 0} className="flex-1" fillClassName={allDone ? "bg-primary" : undefined} />
         <span className="shrink-0 font-display text-[13px] leading-none font-bold">
           {formatNumber(done)}
-          <span className="text-muted-foreground">/{formatNumber(daily.length)}</span>
+          <span className="text-muted-foreground">/{formatNumber(items.length)}</span>
         </span>
       </span>
     </Link>

@@ -6,7 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ComboMeter } from "@/components/footon/gamification/combo-meter";
 import { LevelProgressBar } from "@/components/footon/gamification/level-progress-bar";
 import { PinnedBadges } from "@/components/footon/gamification/pinned-badges";
-import { QuestList } from "@/components/footon/gamification/quests";
+import { StarterMissionList } from "@/components/footon/gamification/quests";
 import { StreakCounter } from "@/components/footon/gamification/streak";
 import { LockedFeatureGate } from "@/components/footon/gamification/locked-feature-gate";
 import { RarityLabel } from "@/components/footon/gamification/rarity-label";
@@ -84,7 +84,7 @@ export function GamificationDemo() {
           size="sm"
           onClick={() => {
             dev.expireDailyQuests();
-            void qc.invalidateQueries({ queryKey: gamificationKeys.quests });
+            void qc.invalidateQueries({ queryKey: gamificationKeys.missions });
           }}
         >
           New day
@@ -136,7 +136,7 @@ export function GamificationDemo() {
       <ComboMeter />
       <StreakCounter />
       <PinnedBadges />
-      <QuestList kinds={["daily"]} title="Today's quests" />
+      <StarterMissionList title="مأموریت‌های هفتهٔ اول" />
 
       <LockedFeatureGate feature="stadium" title="Stadium">
         <p>Open</p>

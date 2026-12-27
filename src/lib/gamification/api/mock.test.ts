@@ -127,6 +127,18 @@ describe("mock server: streak", () => {
   });
 });
 
+describe("mock server: wallet missions", () => {
+  it("answers /wallet/missions shape with starter items, weekly progress and caps", async () => {
+    const api = createMockApi({ latencyMs: 0, now, fixtures: [{ kickoff: "2026-11-03T20:00:00Z" }] });
+    const m = await api.getMissions();
+    expect(m.starter.items.length).toBeGreaterThan(0);
+    expect(m.starter.of).toBe(7);
+    expect(m.starter.earned).toBe(m.starter.items.filter((x) => x.done).reduce((s, x) => s + x.reward, 0));
+    expect(m.weekly.some((w) => w.target > 0 && w.reward > 0)).toBe(true);
+    expect(Array.isArray(m.caps)).toBe(true);
+  });
+});
+
 describe("mock server: quests", () => {
   const withQuests = (over: Parameters<typeof createMockApi>[0] = {}) =>
     createMockApi({ latencyMs: 0, now, fixtures: [{ kickoff: "2026-11-03T20:00:00Z" }], ...over });

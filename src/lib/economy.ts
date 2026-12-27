@@ -16,17 +16,8 @@ import { formatNumber, ltr } from "./format";
 export const ENTRY_TIERS = [500, 1500, 2500] as const;
 export type EntryTier = (typeof ENTRY_TIERS)[number];
 
-/**
- * The old pool rule (5% burn, 70/30 from 5 players), retired by peer-to-peer challenges. Only the admin
- * treasury demo still reads these; nothing a player sees uses them. Remove with that demo.
- */
-export const POOL_BURN = 0.05;
-export const SPLIT_FROM = 5;
-export const SPLIT = [0.7, 0.3] as const;
-
-/** Free table: always open on every match. Coins to the top three, capped weekly. */
+/** Free table: always open on every match. Coins to the top three. */
 export const FREE_TABLE_REWARDS = [400, 300, 200] as const;
-export const FREE_TABLE_WEEKLY_CAP = 2000;
 
 export const COSTS = {
   createLeague: 1500,

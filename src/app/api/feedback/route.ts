@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { accessToken, backend, refreshSession } from "@/lib/server/session";
+
 const Feedback = z.object({
   message: z.string().trim().min(10).max(600),
   contact: z.string().trim().max(80).optional(),
@@ -21,12 +23,7 @@ function limited(ip: string): boolean {
   return false;
 }
 
-/**
- * Feedback from the About page (`/about`). Sends the note to our Telegram
- * inbox when `TELEGRAM_BOT_TOKEN` + `TELEGRAM_FEEDBACK_CHAT_ID` are set.
- * Without them dev accepts and logs it; production answers 503 so the UI can
- * point at the Telegram bot instead of pretending it was delivered.
- */
+/** Feedback from the About page (`/about`), sent to the backend feedback service. */
 export async function POST(req: Request) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
   if (limited(ip)) return Response.json({ error: "too_many" }, { status: 429 });
@@ -34,27 +31,23 @@ export async function POST(req: Request) {
   const parsed = Feedback.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "invalid" }, { status: 400 });
 
-  const contact = parsed.data.contact || undefined;
-  const text = ["پیام تازه از فرم نظرات لاکی فن", parsed.data.message, contact ? `راه ارتباط: ${contact}` : null]
-    .filter(Boolean)
-    .join("\n\n");
-
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  const chatId = process.env.TELEGRAM_FEEDBACK_CHAT_ID;
-  if (token && chatId) {
-    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+  const send = (token: string) =>
+    backend("feedback/feedback", {
       method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true }),
-    }).catch(() => null);
-    if (!res?.ok) return Response.json({ error: "delivery_failed" }, { status: 502 });
-    return new Response(null, { status: 204 });
-  }
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify({ text: parsed.data.message, contact: parsed.data.contact || null }),
+    });
 
-  // shortcut: without Telegram env, dev only logs the note; set TELEGRAM_* to deliver it
-  if (process.env.NODE_ENV !== "production") {
-    console.info("[feedback]", text);
-    return new Response(null, { status: 204 });
+  const token = await accessToken();
+  if (!token) return Response.json({ error: "unauthorized" }, { status: 401 });
+
+  let res = await send(token).catch(() => null);
+  if (res?.status === 401) {
+    const fresh = await refreshSession();
+    if (!fresh) return Response.json({ error: "unauthorized" }, { status: 401 });
+    res = await send(fresh).catch(() => null);
   }
-  return Response.json({ error: "unavailable" }, { status: 503 });
+  if (!res) return Response.json({ error: "unavailable" }, { status: 502 });
+  if (!res.ok) return Response.json({ error: "rejected" }, { status: res.status === 401 ? 401 : 502 });
+  return Response.json(await res.json().catch(() => ({ ok: true })));
 }

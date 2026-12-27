@@ -7,6 +7,7 @@ import {
   PurchaseResult,
   ShopCatalog,
   QuestBoard,
+  WalletMissions,
   BadgeCatalog,
   PinResult,
   FeatureFlags,
@@ -20,6 +21,7 @@ import {
   type BadgeCatalog as Catalog,
   type PinResult as Pinned,
   type QuestBoard as Board,
+  type WalletMissions as Missions,
   type EquipResult as Equipped,
   type MyClub as Club,
   type PurchaseResult as Purchased,
@@ -88,6 +90,8 @@ export interface GamificationApi {
   pinBadges(badgeIds: string[]): Promise<Pinned>;
   /** Open quests (daily count per the A/B flag, weekly from its unlock level, seasonal, group). */
   getQuests(): Promise<Board>;
+  /** `/wallet/missions`: first-week starter missions, this week's missions and coin caps. */
+  getMissions(): Promise<Missions>;
   getShop(): Promise<ShopCat>;
   /** The user has seen the shop: newly unlocked items stop being "New" next time. */
   markShopSeen(): Promise<{ ok: true }>;
@@ -115,6 +119,7 @@ export function validated(api: GamificationApi): GamificationApi {
     getBadges: async () => parse(BadgeCatalog, await api.getBadges()),
     pinBadges: async (ids) => parse(PinResult, await api.pinBadges(ids)),
     getQuests: async () => parse(QuestBoard, await api.getQuests()),
+    getMissions: async () => parse(WalletMissions, await api.getMissions()),
     getShop: async () => parse(ShopCatalog, await api.getShop()),
     markShopSeen: () => api.markShopSeen(),
     purchase: async (i) => parse(PurchaseResult, await api.purchase(i)),
@@ -165,6 +170,7 @@ export function createHttpApi(baseUrl: string): GamificationApi {
     getBadges: () => call("/me/badges") as Promise<Catalog>,
     pinBadges: (badgeIds) => call("/me/badges/pinned", { method: "PUT", body: JSON.stringify({ badgeIds }) }) as Promise<Pinned>,
     getQuests: () => call("/me/quests") as Promise<Board>,
+    getMissions: () => call("/wallet/missions") as Promise<Missions>,
     getShop: () => call("/shop") as Promise<ShopCat>,
     markShopSeen: () => call("/shop/seen", { method: "POST" }) as Promise<{ ok: true }>,
     purchase: (i) => post("/shop/purchases", i) as Promise<Purchased>,

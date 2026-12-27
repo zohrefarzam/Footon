@@ -6,8 +6,11 @@ import {
   AdminQuestionImport,
   AdminQuestionPage,
   AdminQuizSettings,
+  AdminTreasuryEntryPage,
+  AdminTreasuryReport,
   AuditPage,
   CompetitionPage,
+  MissionPage,
   ShopPage,
   TeamPage,
   adminErrorText,
@@ -70,6 +73,44 @@ describe("daily question schemas", () => {
     expect(imported).toEqual({ imported: 4, rejected: [{ row: 3, reason: "جواب درست نیست" }] });
     const summary = AdminEngagementSummary.parse({ roundsOpened: 3, roundsCompleted: "2", served: "120", answered: 80, correct: 60, rightRate: "0.75", uniquePlayers: "40" });
     expect(summary).toMatchObject({ roundsCompleted: 2, served: 120, rightRate: 0.75, uniquePlayers: 40 });
+  });
+});
+
+describe("treasury schemas", () => {
+  it("reads int64 totals and amounts as numbers or strings, and a null cursor", () => {
+    const report = AdminTreasuryReport.parse({
+      from: "2026-12-01",
+      to: "2026-12-07",
+      totalCredited: "15000",
+      totalDebited: "5500",
+      netChange: "9500",
+      entryCount: "4",
+      kinds: [{ currency: "coins", kind: "reward", isAppFlow: true, credited: "15000", debited: 0, net: "15000", entryCount: 3 }],
+      days: [{ date: "2026-12-07", currency: "coins", credited: "15000", debited: "5500", net: 9500, entryCount: 4 }],
+    });
+    expect(report).toMatchObject({ totalCredited: 15000, totalDebited: 5500, netChange: 9500, entryCount: 4 });
+    expect(report.kinds[0]).toMatchObject({ kind: "reward", isAppFlow: true, net: 15000 });
+
+    const page = AdminTreasuryEntryPage.parse({
+      items: [{ id: "7", userId: "u-1", occurredAtUtc: "2026-12-07T10:30:00", currency: "coins", kind: "reward", amount: "-500", balanceAfter: "1000", title: "جایزه", context: null }],
+      nextCursor: "7",
+    });
+    expect(page.items[0]).toMatchObject({ id: 7, amount: -500, balanceAfter: 1000, occurredAtUtc: "2026-12-07T10:30:00Z" });
+    expect(page.nextCursor).toBe(7);
+    expect(AdminTreasuryEntryPage.parse({ items: [], nextCursor: null }).nextCursor).toBeNull();
+  });
+});
+
+describe("starter mission schema", () => {
+  it("reads a page with int fields sent as strings", () => {
+    const page = MissionPage.parse({
+      items: [{ id: "m1", titleEn: "t", titleFa: "ت", metric: "m", target: "3", rewardCoins: "1500", sortOrder: "2", isActive: true, createdAtUtc: "2026-12-01T00:00:00", updatedAtUtc: "2026-12-01T00:00:00Z" }],
+      page: "1",
+      pageSize: "10",
+      total: "1",
+    });
+    expect(page.items[0]).toMatchObject({ target: 3, rewardCoins: 1500, sortOrder: 2, createdAtUtc: "2026-12-01T00:00:00Z" });
+    expect(page.total).toBe(1);
   });
 });
 

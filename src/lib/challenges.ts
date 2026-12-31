@@ -9,8 +9,12 @@ export const challengesWithMatch = (list: Challenge[] = challenges): ChallengeWi
     return match ? [{ ...c, match }] : [];
   });
 
-/** Your league's live match plays at /play; every other challenge has its own page. */
-export const challengeHref = (c: ChallengeWithMatch) => (c.status === "joined" && c.match.status === "live" ? "/play" : `/challenges/${c.id}`);
+/**
+ * Your league's live match plays at `/play` in the mock; on the backend every
+ * challenge (live included) has its own page, since several can be live at once.
+ */
+export const challengeHref = (c: ChallengeWithMatch) =>
+  !process.env.NEXT_PUBLIC_GAMIFICATION_API && c.status === "joined" && c.match.status === "live" ? "/play" : `/challenges/${c.id}`;
 
 /** When the match kicks off, as a sortable number: the real timestamp, or (mock data) minutes from today's midnight. */
 const kickoffKey = (m: Match) => {

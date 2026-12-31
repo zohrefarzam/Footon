@@ -16,6 +16,7 @@ import { formatNumber, matchup } from "@/lib/format";
 import { StandingSchema, toStanding, type Standing } from "@/lib/leaderboard/standing";
 import { standing as mockStanding } from "@/lib/mock-data";
 import { useCurrentUser } from "@/lib/profile/api";
+import { faTeamName } from "@/lib/team-names";
 
 const n = z.coerce.number();
 
@@ -77,7 +78,7 @@ export const useLeaderboard = () =>
         leagues: leagues.map((l) => ({
           id: l.poolId,
           name: l.name,
-          sub: `${formatNumber(l.players)} بازیکن${l.final ? " • جدول نهایی" : l.match ? ` • ${matchup(l.match.homeTeam.name, l.match.awayTeam.name)}` : ""}`,
+          sub: `${formatNumber(l.players)} بازیکن${l.final ? " • جدول نهایی" : l.match ? ` • ${matchup(faTeamName(l.match.homeTeam.name), faTeamName(l.match.awayTeam.name))}` : ""}`,
           ...(l.myRank && l.myRank > 0 ? { rank: l.myRank, won: l.final && l.myRank === 1 } : {}),
         })),
       };

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { sortChallenges, type ChallengeWithMatch } from "@/lib/challenges";
+import { challengeHref, sortChallenges, type ChallengeWithMatch } from "@/lib/challenges";
 import { inviteFriendsToChallenge, myOpenChallengeOn, myPicks, toChallenge, type Card } from "./challenges";
 
 const card = (over: Partial<Card> = {}): Card => ({
@@ -68,6 +68,21 @@ describe("sortChallenges", () => {
 
   it("lists the most recently finished first", () => {
     expect(order([row("old", "finished", "2098-12-01T18:00:00Z"), row("new", "finished", "2098-12-30T18:00:00Z")])).toEqual(["new", "old"]);
+  });
+});
+
+describe("challengeHref", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const live = { id: "c1", status: "joined", match: { status: "live" } } as ChallengeWithMatch;
+
+  it("keeps the mock's live league on /play", () => {
+    vi.stubEnv("NEXT_PUBLIC_GAMIFICATION_API", "");
+    expect(challengeHref(live)).toBe("/play");
+  });
+
+  it("opens the backend's live challenge on its own page", () => {
+    vi.stubEnv("NEXT_PUBLIC_GAMIFICATION_API", "/api/gamification");
+    expect(challengeHref(live)).toBe("/challenges/c1");
   });
 });
 

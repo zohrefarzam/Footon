@@ -52,6 +52,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
   title: "لاکی فن: بازی را زنده با دوستات پیش‌بینی کن",
   description: "فوتبال رو زنده با دوستات پیش‌بینی کن. رایگانه.",
+  appleWebApp: { capable: true, title: "لاکی فن", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {

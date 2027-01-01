@@ -45,6 +45,12 @@ export function Providers({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("online", online);
   }, [qc]);
 
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
+      void navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" });
+    }
+  }, []);
+
   return (
     <Direction.Provider dir="rtl">
       <QueryClientProvider client={qc}>
